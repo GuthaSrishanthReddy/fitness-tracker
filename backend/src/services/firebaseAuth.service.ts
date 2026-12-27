@@ -40,7 +40,19 @@ const credentialFailureCategory = (error: unknown): string => {
   if (typeof record.response?.status === "number") return `google_http_${record.response.status}`;
   if (typeof record.status === "number") return `http_${record.status}`;
   if (record.name === "GaxiosError" || record.name === "GoogleAuthError") return record.name;
-  return "unclassified";
+  // The allowlist cannot include credentials, email addresses, URLs or tokens.
+  const safeWords = [
+    "invalid", "grant", "signature", "signed", "sign", "key", "private", "public",
+    "decode", "decoder", "unsupported", "expired", "token", "client", "account",
+    "disabled", "permission", "denied", "access", "unauthorized", "unauthenticated",
+    "network", "socket", "certificate", "ssl", "tls", "error", "timed", "timeout",
+    "jwt", "json", "parse", "pem", "asn1", "bad", "file", "not", "found",
+    "google", "authentication", "missing", "issuer", "malformed", "format", "scope",
+    "limit", "rate", "quota", "exceeded", "reject", "metadata", "response", "request",
+  ];
+  const words = new Set(message.match(/[a-z]+/g) ?? []);
+  const matches = safeWords.filter(word => words.has(word));
+  return matches.length ? `other_${matches.join("_")}` : "unclassified";
 };
 
 export const getFirebaseAuth = () => {
