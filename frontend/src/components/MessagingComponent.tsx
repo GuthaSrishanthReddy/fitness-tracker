@@ -1,11 +1,14 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useConversationMessages, useMessageSender } from "../hooks/useMessaging";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/authContextState";
+import { useMessages } from "../context/MessageContext";
+import { fetchMessages } from "../services/chat.service";
 import "./MessagingComponent.css";
 
 interface MessagingComponentProps {
   conversationId: string;
   otherUserName: string;
+  showHeader?: boolean;
 }
 
 /**
@@ -15,8 +18,10 @@ interface MessagingComponentProps {
 export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   conversationId,
   otherUserName,
+  showHeader = true,
 }) => {
   const { user } = useAuth();
+  const { clearConversationMessages, addMessage } = useMessages();
   const { messages, isAnyoneTyping, getTypingUserNames } =
     useConversationMessages(conversationId);
   const { sendMessage, setTyping, isLoading } = useMessageSender(conversationId);
@@ -24,6 +29,39 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   const [inputValue, setInputValue] = useState("");
   const [senderNames] = useState<Map<string, string>>(new Map());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadHistory = async () => {
+      try {
+        clearConversationMessages(conversationId);
+        const history = await fetchMessages(conversationId);
+        if (cancelled) return;
+
+        history.forEach((message) => {
+          addMessage(conversationId, {
+            id: message.id,
+            conversationId: message.conversationId,
+            senderId: message.senderId,
+            senderName: message.sender.name,
+            content: message.content,
+            createdAt:
+              typeof message.createdAt === "string"
+                ? message.createdAt
+                : new Date(message.createdAt).toISOString(),
+          });
+        });
+      } catch (error) {
+        console.error("Failed to load message history:", error);
+      }
+    };
+
+    void loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, clearConversationMessages, addMessage]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -62,13 +100,14 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
 
   return (
     <div className="messaging-container">
-      <div className="messaging-header">
-        <h2>{otherUserName}</h2>
-        <div className="online-status">
-          <div className="status-dot"></div>
-          <span>Online</span>
+      {showHeader && (
+        <div className="messaging-header">
+          <h2>{otherUserName}</h2>
+          <div className="online-status">
+            <span>Direct message</span>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="messages-container">
         {messages.length === 0 ? (
@@ -114,6 +153,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
 
       <div className="messaging-input">
         <input
+          aria-label={`Message ${otherUserName}`}
           type="text"
           value={inputValue}
           onChange={handleInputChange}
@@ -123,6 +163,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           className="message-input-field"
         />
         <button
+          type="button"
           onClick={handleSendMessage}
           disabled={isLoading || !inputValue.trim()}
           className="send-button"

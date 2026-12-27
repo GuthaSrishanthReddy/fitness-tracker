@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { socketService } from "../services/socket.service";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./authContextState";
 
 interface Message {
   id: string;
@@ -43,28 +43,33 @@ interface MessageProviderProps {
 
 export const MessageProvider: React.FC<MessageProviderProps> = ({ children }) => {
   const { user } = useAuth();
+  // Remount for a new profile so chat history and presence never cross accounts.
+  return (
+    <ProfileMessages key={user?.id ?? "guest"} profileId={user?.id}>
+      {children}
+    </ProfileMessages>
+  );
+};
+
+const ProfileMessages = ({ children, profileId }: MessageProviderProps & { profileId?: string }) => {
   const [messages, setMessages] = useState<Map<string, Message[]>>(new Map());
   const [typingUsers, setTypingUsers] = useState<Map<string, TypingUser[]>>(new Map());
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
 
   // Initialize Socket.IO connection
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
-    const token = localStorage.getItem("token");
-    if (!token) {
-      return;
-    }
+    if (!profileId) return;
 
     try {
-      socketService.connect(token);
+      socketService.connect(profileId);
 
       // Set up message listeners
       socketService.onMessageReceived((message: Message) => {
         setMessages((prev) => {
           const conversationMessages = prev.get(message.conversationId) || [];
+          if (conversationMessages.some((existing) => existing.id === message.id)) {
+            return prev;
+          }
           return new Map(prev).set(message.conversationId, [...conversationMessages, message]);
         });
       });
@@ -101,59 +106,63 @@ export const MessageProvider: React.FC<MessageProviderProps> = ({ children }) =>
       });
 
       return () => {
-        socketService.removeAllListeners();
+        socketService.disconnect();
       };
     } catch (error) {
+      socketService.disconnect();
       console.error("Failed to initialize Socket.IO:", error);
     }
-  }, [user]);
+  }, [profileId]);
 
-  const sendMessage = (conversationId: string, content: string) => {
+  const sendMessage = useCallback((conversationId: string, content: string) => {
     try {
       socketService.sendMessage(conversationId, content);
     } catch (error) {
       console.error("Failed to send message:", error);
     }
-  };
+  }, []);
 
-  const joinConversation = (conversationId: string) => {
+  const joinConversation = useCallback((conversationId: string) => {
     try {
       socketService.joinConversation(conversationId);
     } catch (error) {
       console.error("Failed to join conversation:", error);
     }
-  };
+  }, []);
 
-  const leaveConversation = (conversationId: string) => {
+  const leaveConversation = useCallback((conversationId: string) => {
     try {
       socketService.leaveConversation(conversationId);
     } catch (error) {
       console.error("Failed to leave conversation:", error);
     }
-  };
+  }, []);
 
-  const isTyping = (conversationId: string, typing: boolean) => {
+  const isTyping = useCallback((conversationId: string, typing: boolean) => {
     try {
       socketService.sendTypingIndicator(conversationId, typing);
     } catch (error) {
       console.error("Failed to send typing indicator:", error);
     }
-  };
+  }, []);
 
-  const addMessage = (conversationId: string, message: Message) => {
+  const addMessage = useCallback((conversationId: string, message: Message) => {
     setMessages((prev) => {
       const conversationMessages = prev.get(conversationId) || [];
+      if (conversationMessages.some((existing) => existing.id === message.id)) {
+        return prev;
+      }
       return new Map(prev).set(conversationId, [...conversationMessages, message]);
     });
-  };
+  }, []);
 
-  const clearConversationMessages = (conversationId: string) => {
+  const clearConversationMessages = useCallback((conversationId: string) => {
     setMessages((prev) => {
       const updated = new Map(prev);
       updated.delete(conversationId);
       return updated;
     });
-  };
+  }, []);
 
   return (
     <MessageContext.Provider

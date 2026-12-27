@@ -1,13 +1,15 @@
 export type UserRole = "USER" | "TRAINER";
 
-export interface AuthUser {
-  id: string;
-  email: string;
+export interface Registration {
   name: string;
   role: UserRole;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: AuthUser;
+export interface AuthUser extends Registration {
+  id: string;
+  email: string;
 }
+
+export type FirebaseSessionResponse =
+  | { profiles: AuthUser[] }
+  | { requiresRegistration: true };

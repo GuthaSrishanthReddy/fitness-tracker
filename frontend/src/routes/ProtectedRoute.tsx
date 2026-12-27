@@ -14,7 +14,7 @@ const ProtectedRoute = ({ children, role }: ProtectedRouteProps) => {
 
   // ⏳ While checking auth, show NOTHING BUT BLOCK ROUTING
   if (isLoading) {
-    return <div />; // 👈 NOT null
+    return <p className="login__intro" role="status">Loading your account…</p>;
   }
 
   // 🔐 Not logged in

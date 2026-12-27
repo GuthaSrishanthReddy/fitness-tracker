@@ -1,23 +1,36 @@
 import io, { Socket } from "socket.io-client";
+import { getFirebaseAuth } from "../config/firebase";
 
 let socket: Socket | null = null;
+const conversations = new Set<string>();
 
 export const socketService = {
   /**
    * Connect to Socket.IO server
    */
-  connect: (token: string): Socket => {
-    if (socket?.connected) {
-      return socket;
-    }
+  connect: (profileId: string): Socket => {
+    if (socket) socketService.disconnect();
+    const auth = getFirebaseAuth();
+    const uid = auth.currentUser?.uid;
+    let forceRefresh = false;
 
     const apiBaseUrl =
       import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
     const backendUrl = new URL(apiBaseUrl, window.location.origin).origin;
 
-    socket = io(backendUrl, {
-      auth: {
-        token,
+    const client: Socket = io(backendUrl, {
+      autoConnect: false,
+      auth: async (send) => {
+        const user = auth.currentUser;
+        if (!user || user.uid !== uid) return client.disconnect();
+        try {
+          const token = await user.getIdToken(forceRefresh);
+          if (client !== socket || auth.currentUser?.uid !== uid) return client.disconnect();
+          forceRefresh = false;
+          send({ token, profileId });
+        } catch {
+          if (client === socket) send({});
+        }
       },
       reconnection: true,
       reconnectionDelay: 1000,
@@ -25,19 +38,26 @@ export const socketService = {
       reconnectionAttempts: 5,
     });
 
-    socket.on("connect", () => {
-      console.log("Connected to Socket.IO server");
+    socket = client;
+    client.on("connect", () => {
+      for (const conversationId of conversations) {
+        client.emit("JOIN_CONVERSATION", { conversationId });
+      }
     });
 
-    socket.on("connect_error", (error) => {
+    client.on("connect_error", (error) => {
       console.error("Socket connection error:", error);
     });
 
-    socket.on("disconnect", () => {
-      console.log("Disconnected from Socket.IO server");
+    client.on("disconnect", (reason) => {
+      // Socket.IO does not auto-reconnect after the server expires a session.
+      if (reason === "io server disconnect" && client === socket && auth.currentUser?.uid === uid) {
+        forceRefresh = true;
+        client.connect();
+      }
     });
 
-    return socket;
+    return client.connect();
   },
 
   /**
@@ -51,7 +71,9 @@ export const socketService = {
    * Disconnect socket
    */
   disconnect: () => {
+    conversations.clear();
     if (socket) {
+      socket.removeAllListeners();
       socket.disconnect();
       socket = null;
     }
@@ -61,20 +83,17 @@ export const socketService = {
    * Join a conversation
    */
   joinConversation: (conversationId: string) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.emit("JOIN_CONVERSATION", { conversationId });
+    if (conversations.has(conversationId)) return;
+    conversations.add(conversationId);
+    if (socket?.connected) socket.emit("JOIN_CONVERSATION", { conversationId });
   },
 
   /**
    * Leave a conversation
    */
   leaveConversation: (conversationId: string) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.emit("LEAVE_CONVERSATION", { conversationId });
+    conversations.delete(conversationId);
+    if (socket?.connected) socket.emit("LEAVE_CONVERSATION", { conversationId });
   },
 
   /**

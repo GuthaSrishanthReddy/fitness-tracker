@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import MessagingComponent from "../components/MessagingComponent";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/authContextState";
 import { useMessages } from "../context/MessageContext";
 import { api } from "../services/api";
 
@@ -146,39 +146,61 @@ export const TrainerUserMessagingExample: React.FC<{
 }> = ({ otherUserId, otherUserName }) => {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { joinConversation } = useMessages();
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Get or create conversation with the other user
+    let cancelled = false;
+
     const getConversation = async () => {
       try {
         const response = await api<Conversation>(
           `/messages/conversations/${otherUserId}`
         );
-        setConversationId(response.id);
-        joinConversation(response.id);
-      } catch (error) {
-        console.error("Failed to get conversation:", error);
+        if (!cancelled) setConversationId(response.id);
+      } catch (requestError) {
+        console.error("Failed to get conversation:", requestError);
+        if (!cancelled) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Unable to open this conversation."
+          );
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
-    getConversation();
-  }, [otherUserId, joinConversation]);
+    setConversationId(null);
+    setIsLoading(true);
+    setError(null);
+    void getConversation();
+    return () => {
+      cancelled = true;
+    };
+  }, [otherUserId]);
 
   if (isLoading) {
-    return <div>Loading conversation...</div>;
+    return (
+      <div className="chat-launcher__state" role="status">
+        Opening your conversation…
+      </div>
+    );
   }
 
   if (!conversationId) {
-    return <div>Failed to load conversation</div>;
+    return (
+      <div className="chat-launcher__state chat-launcher__state--error" role="alert">
+        {error || "Unable to open this conversation."}
+      </div>
+    );
   }
 
   return (
     <MessagingComponent
       conversationId={conversationId}
       otherUserName={otherUserName}
+      showHeader={false}
     />
   );
 };

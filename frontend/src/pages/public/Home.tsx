@@ -16,7 +16,7 @@ const Home = () => {
             Login
           </Link>
 
-          <Link to="/signup" className="home__btn home__btn--secondary">
+          <Link to="/register" className="home__btn home__btn--secondary">
             Sign Up
           </Link>
         </div>

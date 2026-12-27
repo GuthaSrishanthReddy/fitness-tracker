@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import TrainerDashboard from "../pages/trainer/TrainerDashboard";
 import UserLayout from "../layouts/UserLayout";
@@ -54,8 +54,9 @@ const AppRoutes = () => {
           </PublicRoute>
         }
       />
+      <Route path="/signup" element={<Navigate to="/register" replace />} />
       <Route
-        path="/signup"
+        path="/register"
         element={
           <PublicRoute>
             <PublicLayout>

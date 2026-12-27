@@ -7,13 +7,16 @@ import "./styles/globals.css";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { MessageProvider } from "./context/MessageContext";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <App />
+          <MessageProvider>
+            <App />
+          </MessageProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

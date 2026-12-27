@@ -1,35 +1,22 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import ThemeToggle from "./ThemeToggle";
 
 import "./Navbar.css";
 
 const Navbar = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
-  };
+  const { user, profiles, selectProfile, registrationEmail, logout } = useAuth();
+  const home = !user ? "/" : user.role === "TRAINER" ? "/trainer/dashboard" : "/user/plan";
 
   return (
     <nav className="navbar">
-      {!user && (
-        <Link to="/" className="navbar__logo">
-          FitnessTracker
-        </Link>
-      )}
-      {user && (
-        <Link to="/user/plan" className="navbar__logo">
-          FitnessTracker
-        </Link>
-      )}
+      <Link to={home} className="navbar__logo">FitnessTracker</Link>
 
       <div className="navbar__links">
-        {!user && (
+        {!user && profiles.length === 0 && !registrationEmail && (
           <>
-            Login or Signup to access features
+            <Link to="/login">Login</Link>
+            <Link to="/register">Sign up</Link>
           </>
         )}
 
@@ -57,7 +44,13 @@ const Navbar = () => {
 
       <div className="navbar__actions">
         <ThemeToggle />
-        {user && <button onClick={handleLogout}>Logout</button>}
+        {user && profiles.length > 1 && (
+          <button type="button" className="navbar__switch"
+            title={user.name} onClick={() => selectProfile(null)}>
+            <span>{user.name}</span>Switch profile
+          </button>
+        )}
+        {user && <button type="button" onClick={logout}>Logout</button>}
       </div>
     </nav>
   );

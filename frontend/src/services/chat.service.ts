@@ -1,8 +1,20 @@
 import { api } from "./api";
-import type { ChatMessage } from "../types/chat.types";
+
+export interface ConversationMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+  sender: {
+    id: string;
+    name: string;
+    email: string;
+  };
+}
 
 export const fetchMessages = (conversationId: string) =>
-  api<ChatMessage[]>(`/messages/${conversationId}`);
+  api<ConversationMessage[]>(`/messages/${conversationId}`);
 
 export const sendMessage = (conversationId: string, content: string) =>
   api<void>(`/messages/${conversationId}`, {
