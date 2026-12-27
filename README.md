@@ -1,8 +1,10 @@
 # Fitness Tracker
 
-Monorepo for an AI-powered fitness tracker with:
+This monorepo contains the fitness tracker and its API.
+
 - `frontend` (React + Vite + TypeScript)
 - `backend` (Express + Prisma + TypeScript)
+- Firebase Authentication with Google and email/password sign-in
 
 ## Project Structure
 
@@ -14,47 +16,46 @@ fitness-tracker/
 
 ## Quick Start
 
-1. Install backend dependencies:
+Use Node.js 20.19 or a compatible newer release and a PostgreSQL database with pgvector.
+
+1. Enable **Google** and **Email/Password** in Firebase Authentication, authorize `localhost`
+   and register a web app. Follow the [Firebase setup guide](backend/README.md#firebase-authentication)
+   to configure Firebase Admin for the same project.
+2. Combine [backend/.env.example](backend/.env.example) and
+   [frontend/.env.example](frontend/.env.example) in **one `.env` file in the
+   repository root**. Fill in the database URLs, API keys, Firebase web app
+   settings and absolute path to the private service account file.
+3. From the repository root, install dependencies and start the API.
+
 ```bash
 cd backend
 npm install
-```
-
-2. Create the root env file:
-```bash
-# .env
-PORT=5000
-DATABASE_URL=postgresql://...
-JWT_SECRET=your-secret
-GOOGLE_API_KEY=your-google-api-key
-SPOONACULAR_API_KEY=your-spoonacular-api-key
-```
-
-3. Generate Prisma client and run migrations:
-```bash
-npx prisma generate
-npx prisma migrate dev
-```
-
-4. Start backend:
-```bash
+node --env-file=../.env node_modules/prisma/build/index.js generate
+node --env-file=../.env node_modules/prisma/build/index.js migrate deploy
 npm run dev
 ```
 
-5. In another terminal, install and start frontend:
+4. In a second terminal, start the frontend from the repository root.
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
+Open [Login](http://localhost:5173/login) or [Sign up](http://localhost:5173/register)
+and select **Continue with Google**. New users confirm a name and role.
+You can also register with an email and password and follow the verification
+link. If your login owns multiple profiles, choose the profile you want to open.
+
+For an existing database, see [how legacy accounts are linked](backend/README.md#existing-accounts)
+before running any optional profile assignment.
+
 ## Frontend API Base
 
-Frontend uses:
-- `VITE_API_BASE_URL` if provided
-- otherwise defaults to `/api`
+The frontend uses `VITE_API_BASE_URL` when set and defaults to `/api`.
+For separate local servers, set the API URL in the root `.env`.
 
-If frontend and backend run on different origins in development, set:
 ```bash
 # .env
 VITE_API_BASE_URL=http://localhost:5000/api
@@ -62,5 +63,5 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 ## Documentation
 
-- Frontend details: `frontend/README.md`
-- Backend details: `backend/README.md`
+- [Frontend guide](frontend/README.md)
+- [Backend guide](backend/README.md)
