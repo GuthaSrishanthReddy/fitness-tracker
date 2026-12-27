@@ -249,17 +249,22 @@ Shared embedding access lives in:
 
 Used by plan/diet/supplement/chatbot services to fetch by source (`progress`, `routine`, `diet`, `plan`, `supplement`, and chat session sources).
 
-## Current Plan Output Shape
+## Workout plan generation
 
-AI plan items are expected in this shape:
+The [workout prompt](src/docs/prompts/workoutPlan.prompt.ts) uses the user's activity, latest progress and previous routine. Frequency defaults to three days and is limited to one through seven days per week. Missing or nonpositive durations default to 45 minutes.
+
+Gemini returns training sessions only. The backend checks the session count, weekdays, exercise fields and timing before adding rest days. The saved plan and API response contain seven days from Monday through Sunday. A training day looks like this.
 
 ```json
 {
   "day": "Monday",
-  "workout": "Squats",
-  "setsReps": "2 x 12",
-  "notes": "Light weight, focus on form"
+  "focus": "Walk and jog",
+  "workouts": [
+    { "workoutName": "Warm-up walk", "setsReps": "4 min", "notes": "Start at a comfortable pace." },
+    { "workoutName": "Jog and walk", "setsReps": "6 x (60 sec + 60 sec)", "notes": "Alternate easy jogging and walking." },
+    { "workoutName": "Cooldown walk", "setsReps": "4 min", "notes": "Gradually slow down." }
+  ]
 }
 ```
 
-Frontend renders routines day-wise using this field.
+Rest days use `"focus": "Rest"` and an empty `workouts` array. Strength sessions use the same fields for sets, reps, rest and technique cues. Actual lifting time depends on the person's pace.
