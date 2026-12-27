@@ -1,12 +1,17 @@
 import { Router } from "express";
 
-import { register, login } from "../controllers/auth.controller";
+import { firebaseSession } from "../controllers/auth.controller";
+import { googleProviderEnabled } from "../services/firebaseAuth.service";
 import { validate } from "../middleware/validate.middleware";
-import { loginSchema, registerSchema } from "../validators/auth.schema";
+import { firebaseAuthSchema } from "../validators/auth.schema";
 
 const router = Router();
 
-router.post("/register", validate(registerSchema), register);
-router.post("/login", validate(loginSchema), login);
+router.get("/providers/google", async (_req, res) => {
+  const enabled = await googleProviderEnabled();
+  res.set("Cache-Control", "no-store").json({ enabled });
+});
+
+router.post("/firebase", validate(firebaseAuthSchema), firebaseSession);
 
 export default router;

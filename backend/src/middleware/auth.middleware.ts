@@ -1,51 +1,23 @@
 import { Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { AuthRequest, JwtUser } from "../types/auth.types";
-import { env } from "../config/env";
-import { prisma } from "../config/db";
+import { AuthRequest } from "../types/auth.types";
+import { authenticateRequest } from "../services/auth.service";
 
 export const authMiddleware = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) {
+    res.status(401).json({ message: "Sign in to continue." });
+    return;
+  }
+
   try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    const token = authHeader.split(" ")[1];
-
-    const decoded = jwt.verify(
-      token,
-      env.JWT_SECRET
-    ) as JwtUser;
-
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-      },
-    });
-
-    if (!user) {
-      res.status(401).json({ message: "Invalid token" });
-      return;
-    }
-
-    req.user = {
-      id: user.id,
-      email: user.email,
-      role: user.role
-    };
-
+    const { user } = await authenticateRequest(token, req.get("X-Profile-Id"));
+    req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({ message: "Invalid token" });
+    next(error);
   }
 };

@@ -78,11 +78,53 @@ export const messageService = {
    * Get or create a conversation between a trainer and a user
    */
   async getOrCreateTrainerUserConversation(trainerId: string, userId: string) {
-    // Check if trainer and user exist in ClientTrainer relationship
+    const [trainer, trainerById] = await Promise.all([
+      prisma.trainer.findUnique({
+        where: { userId: trainerId },
+        select: { id: true, userId: true },
+      }),
+      prisma.trainer.findUnique({
+        where: { id: trainerId },
+        select: { id: true, userId: true },
+      }),
+    ]);
+
+    let trainerProfile = trainer ?? trainerById;
+    let clientUserId = userId;
+
+    if (!trainerProfile) {
+      trainerProfile = await prisma.trainer.findUnique({
+        where: { userId },
+        select: { id: true, userId: true },
+      });
+      clientUserId = trainerId;
+    }
+
+    if (!trainerProfile) {
+      const err = new Error(
+        "Trainer profile not found"
+      ) as Error & { statusCode?: number };
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const clientUser = await prisma.user.findUnique({
+      where: { id: clientUserId },
+      select: { id: true, role: true },
+    });
+
+    if (!clientUser || clientUser.role !== "USER") {
+      const err = new Error("Client not found") as Error & {
+        statusCode?: number;
+      };
+      err.statusCode = 404;
+      throw err;
+    }
+
     const clientTrainer = await prisma.clientTrainer.findFirst({
       where: {
-        trainerId,
-        userId,
+        trainerId: trainerProfile.id,
+        userId: clientUser.id,
       },
     });
 
@@ -94,22 +136,37 @@ export const messageService = {
       throw err;
     }
 
-    // Try to find existing conversation
-    let conversation = await prisma.conversation.findFirst({
+    const trainerUserId = trainerProfile.userId;
+    const participants = [trainerUserId, clientUser.id];
+
+    const conversations = await prisma.conversation.findMany({
       where: {
         participants: {
-          every: { id: { in: [trainerId, userId] } },
+          some: { id: { in: participants } },
         },
+      },
+      include: {
+        participants: { select: { id: true } },
       },
     });
 
-    // Create conversation if it doesn't exist
+    let conversation = conversations.find(
+      (item) =>
+        item.participants.length === 2 &&
+        item.participants.every((participant) =>
+          participants.includes(participant.id)
+        )
+    );
+
     if (!conversation) {
       conversation = await prisma.conversation.create({
         data: {
           participants: {
-            connect: [{ id: trainerId }, { id: userId }],
+            connect: participants.map((id) => ({ id })),
           },
+        },
+        include: {
+          participants: { select: { id: true } },
         },
       });
     }

@@ -1,6 +1,7 @@
 import { Response, NextFunction } from "express";
 import { messageService } from "../services/message.service";
 import { AuthRequest } from "../types/auth.types";
+import { getIO } from "../config/socket";
 
 /**
  * Get all messages in a conversation
@@ -47,6 +48,19 @@ export const sendMessage = async (
       userId,
       req.body
     );
+
+    try {
+      getIO().to(conversationId).emit("message_received", {
+        id: message.id,
+        conversationId: message.conversationId,
+        senderId: message.senderId,
+        senderName: message.sender.name,
+        content: message.content,
+        createdAt: message.createdAt,
+      });
+    } catch {
+      // Socket.IO may be unavailable in isolated API/test usage.
+    }
 
     res.status(201).json(message);
   } catch (error) {

@@ -5,10 +5,9 @@ dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
 const requiredEnv = [
   "DATABASE_URL",
-  "JWT_SECRET",
+  "FIREBASE_PROJECT_ID",
   "GOOGLE_API_KEY",
   "SPOONACULAR_API_KEY",
-  
 ] as const;
 
 requiredEnv.forEach((key) => {
@@ -20,9 +19,13 @@ requiredEnv.forEach((key) => {
 export const env = {
   PORT: Number(process.env.PORT ?? 5000),
   DATABASE_URL: process.env.DATABASE_URL as string,
-  JWT_SECRET: process.env.JWT_SECRET as string,
   NODE_ENV: process.env.NODE_ENV || "development",
   GOOGLE_API_KEY: process.env.GOOGLE_API_KEY as string,
   SPOONACULAR_API_KEY: process.env.SPOONACULAR_API_KEY as string,
   FRONTEND_URL: process.env.FRONTEND_URL,
+  GOOGLE_CALENDAR_CLIENT_ID: process.env.GOOGLE_CALENDAR_CLIENT_ID,
+  GOOGLE_CALENDAR_CLIENT_SECRET: process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
+  GOOGLE_CALENDAR_REFRESH_TOKEN: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
+  GOOGLE_CALENDAR_ID: process.env.GOOGLE_CALENDAR_ID || "primary",
+  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
 };

@@ -2,28 +2,35 @@ import { Socket } from "socket.io";
 import { getIO } from "./socket";
 import { socketUsers } from "../utils/socketUsers";
 import { prisma } from "./db";
-import { verifyToken } from "../utils/jwt";
+import { authenticateRequest } from "../services/auth.service";
+import { messageService } from "../services/message.service";
 
 export const setupSocketEvents = () => {
   const io = getIO();
 
   io.use(async (socket: Socket, next) => {
     try {
-      const token = socket.handshake.auth.token;
-      if (!token) {
+      const { token, profileId } = socket.handshake.auth;
+      if (typeof token !== "string" || !token || typeof profileId !== "string" || !profileId) {
         return next(new Error("Authentication failed"));
       }
 
-      const decoded = verifyToken(token) as any;
-      socket.data.userId = decoded.id;
+      const { user, expiresAt } = await authenticateRequest(token, profileId);
+      if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+        return next(new Error("Authentication failed"));
+      }
+      socket.data.userId = user.id;
+      socket.data.expiresAt = expiresAt;
       next();
-    } catch (error) {
+    } catch {
       next(new Error("Authentication failed"));
     }
   });
 
   io.on("connection", (socket: Socket) => {
     const userId = socket.data.userId;
+    // Require a new authenticated handshake when the Firebase ID token expires.
+    const expiryTimer = setTimeout(() => socket.disconnect(), socket.data.expiresAt - Date.now());
     console.log(`User connected: ${userId} with socket: ${socket.id}`);
 
     // Register user as online
@@ -77,37 +84,21 @@ export const setupSocketEvents = () => {
       async (data: { conversationId: string; content: string }) => {
         try {
           const { conversationId, content } = data;
-
-          // Verify user is part of conversation
-          const conversation = await prisma.conversation.findFirst({
-            where: {
-              id: conversationId,
-              participants: { some: { id: userId } },
-            },
-          });
-
-          if (!conversation) {
-            socket.emit("error", { message: "Conversation not found" });
+          if (!conversationId || typeof content !== "string") {
+            socket.emit("error", { message: "Invalid message" });
+            return;
+          }
+          const trimmedContent = content.trim();
+          if (!trimmedContent || trimmedContent.length > 2000) {
+            socket.emit("error", { message: "Invalid message" });
             return;
           }
 
-          // Save message to database
-          const message = await prisma.message.create({
-            data: {
-              conversationId,
-              senderId: userId,
-              content,
-            },
-            include: {
-              sender: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                },
-              },
-            },
-          });
+          const message = await messageService.sendMessage(
+            conversationId,
+            userId,
+            { content: trimmedContent }
+          );
 
           // Broadcast message to all users in conversation
           io.to(conversationId).emit("message_received", {
@@ -132,8 +123,21 @@ export const setupSocketEvents = () => {
      */
     socket.on(
       "TYPING",
-      (data: { conversationId: string; isTyping: boolean }) => {
+      async (data: { conversationId: string; isTyping: boolean }) => {
         const { conversationId, isTyping } = data;
+
+        const conversation = await prisma.conversation.findFirst({
+          where: {
+            id: conversationId,
+            participants: { some: { id: userId } },
+          },
+          select: { id: true },
+        });
+
+        if (!conversation) {
+          socket.emit("error", { message: "Conversation not found" });
+          return;
+        }
 
         socket.to(conversationId).emit("user_typing", {
           userId,
@@ -163,11 +167,13 @@ export const setupSocketEvents = () => {
     // ==================== Disconnect Event ====================
 
     socket.on("disconnect", () => {
-      socketUsers.removeUser(userId);
+      clearTimeout(expiryTimer);
+      socketUsers.removeUser(userId, socket.id);
       console.log(`User disconnected: ${userId}`);
 
-      // Notify all users that this user is offline
-      io.emit("user_offline", { userId, timestamp: new Date() });
+      if (!socketUsers.isUserOnline(userId)) {
+        io.emit("user_offline", { userId, timestamp: new Date() });
+      }
     });
 
     // ==================== Error Handler ====================

@@ -1,13 +1,7 @@
 import { z } from "zod";
 
-export const registerSchema = z.object({
-  name: z.string().min(2, "Name is too short"),
-  email: z.string().email("Invalid email"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["USER", "TRAINER"])
-});
-
-export const loginSchema = z.object({
-  email: z.string().email("Invalid email"),
-  password: z.string().min(6)
+export const firebaseAuthSchema = z.object({
+  idToken: z.string().min(1).max(10_000),
+  name: z.string().trim().min(2).max(100).optional(),
+  role: z.enum(["USER", "TRAINER"]).optional(),
 });

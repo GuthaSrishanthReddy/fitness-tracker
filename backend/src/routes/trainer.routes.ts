@@ -19,7 +19,7 @@ import { roleMiddleware } from "../middleware/role.middleware";
 
 const router = Router();
 
-router.get("/", exploreTrainers);
+router.get("/", authMiddleware, exploreTrainers);
 
 router.get(
   "/me",

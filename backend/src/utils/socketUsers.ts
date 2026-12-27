@@ -2,28 +2,40 @@
  * Map to track which users are connected via Socket.IO
  * Structure: { userId: socketId }
  */
-const connectedUsers = new Map<string, string>();
+const connectedUsers = new Map<string, Set<string>>();
 
 export const socketUsers = {
   /**
    * Add a user connection
    */
   addUser: (userId: string, socketId: string) => {
-    connectedUsers.set(userId, socketId);
+    const sockets = connectedUsers.get(userId) ?? new Set<string>();
+    sockets.add(socketId);
+    connectedUsers.set(userId, sockets);
   },
 
   /**
    * Remove a user connection
    */
-  removeUser: (userId: string) => {
-    connectedUsers.delete(userId);
+  removeUser: (userId: string, socketId?: string) => {
+    if (!socketId) {
+      connectedUsers.delete(userId);
+      return;
+    }
+
+    const sockets = connectedUsers.get(userId);
+    if (!sockets) return;
+    sockets.delete(socketId);
+    if (sockets.size === 0) {
+      connectedUsers.delete(userId);
+    }
   },
 
   /**
    * Get socket ID for a user
    */
   getSocketId: (userId: string): string | undefined => {
-    return connectedUsers.get(userId);
+    return connectedUsers.get(userId)?.values().next().value;
   },
 
   /**
@@ -37,7 +49,10 @@ export const socketUsers = {
    * Get all connected users
    */
   getAllUsers: () => {
-    return Array.from(connectedUsers.entries());
+    return Array.from(connectedUsers.entries()).map(([userId, sockets]) => [
+      userId,
+      Array.from(sockets),
+    ]) as Array<[string, string[]]>;
   },
 
   /**

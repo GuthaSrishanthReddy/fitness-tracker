@@ -1,0 +1,95 @@
+import { getApps, initializeApp } from "firebase-admin/app";
+import { DecodedIdToken, getAuth } from "firebase-admin/auth";
+
+import { env } from "../config/env";
+
+const APP_NAME = "fitness-tracker-auth";
+
+const invalidToken = () =>
+  Object.assign(new Error("Your sign-in has expired or is invalid. Please sign in again."), {
+    statusCode: 401,
+  });
+
+const unavailable = (reason: string) => {
+  console.error("Firebase Authentication unavailable:", reason);
+  return Object.assign(new Error("Sign-in is currently unavailable. Please try again later."), {
+    statusCode: 503,
+  });
+};
+
+export const getFirebaseAuth = () => {
+  if (!env.FIREBASE_PROJECT_ID) throw unavailable("Missing FIREBASE_PROJECT_ID");
+
+  try {
+    const app =
+      getApps().find((candidate) => candidate.name === APP_NAME) ??
+      initializeApp({ projectId: env.FIREBASE_PROJECT_ID }, APP_NAME);
+
+    return getAuth(app);
+  } catch {
+    throw unavailable("Failed to initialize Firebase Admin");
+  }
+};
+
+// The Admin SDK's provider-config methods only support OIDC and SAML.
+// Never expose the OAuth client configuration to the browser.
+const readGoogleProvider = async (): Promise<boolean | null> => {
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return null;
+  try {
+    const { credential, projectId } = getFirebaseAuth().app.options;
+    if (!credential || !projectId) return null;
+    const token = await credential.getAccessToken();
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/admin/v2/projects/${encodeURIComponent(projectId)}/defaultSupportedIdpConfigs/google.com?fields=enabled`,
+      {
+        headers: { Authorization: `Bearer ${token.access_token}` },
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (response.status === 404) {
+      const { error } = await response.json() as { error?: { status?: string } };
+      return error?.status === "NOT_FOUND" ? false : null;
+    }
+    if (!response.ok) return null;
+    const config = await response.json() as { enabled?: boolean };
+    return config.enabled === true;
+  } catch {
+    // A credentials or network issue must not prevent a real sign-in attempt.
+    return null;
+  }
+};
+
+let googleStatus: { until: number; result: Promise<boolean | null> } | undefined;
+
+export const googleProviderEnabled = () => {
+  if (!googleStatus || Date.now() >= googleStatus.until) {
+    googleStatus = { until: Date.now() + 5000, result: readGoogleProvider() };
+  }
+  return googleStatus.result;
+};
+
+export const verifyFirebaseIdToken = async (
+  idToken: string
+): Promise<DecodedIdToken> => {
+  const auth = getFirebaseAuth();
+  try {
+    return await auth.verifyIdToken(idToken, true);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? error.code
+        : undefined;
+
+    if (
+      code === "auth/argument-error" ||
+      code === "auth/invalid-id-token" ||
+      code === "auth/id-token-expired" ||
+      code === "auth/id-token-revoked" ||
+      code === "auth/user-not-found" ||
+      code === "auth/user-disabled"
+    ) {
+      throw invalidToken();
+    }
+    throw unavailable(typeof code === "string" ? code : "Token verification failed");
+  }
+};

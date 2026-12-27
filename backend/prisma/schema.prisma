@@ -8,11 +8,19 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model FirebaseAccount {
+  email         String  @id
+  firebaseUid   String? @unique
+  emailVerified Boolean @default(false)
+  profiles      User[]
+}
+
 model User {
   id              String          @id @default(uuid())
   name            String
-  email           String          @unique
-  password        String
+  email           String
+  account         FirebaseAccount @relation(fields: [email], references: [email], onUpdate: Cascade)
+  password        String?
   role            Role
   complianceScore Int             @default(100)
   createdAt       DateTime        @default(now())
@@ -28,6 +36,9 @@ model User {
   fitnessLevel  FitnessLevel
   activityType  ActivityType
   dietRecipeDetails DietRecipeDetail[]
+  scheduledCalls   ScheduledCall[] @relation("ScheduledCallScheduler")
+
+  @@index([email])
 }
 
 model Trainer {
@@ -65,8 +76,25 @@ model ClientTrainer {
   createdAt DateTime @default(now())
   trainer   Trainer  @relation(fields: [trainerId], references: [id])
   user      User     @relation(fields: [userId], references: [id])
+  scheduledCalls ScheduledCall[]
 
   @@unique([trainerId, userId])
+}
+
+model ScheduledCall {
+  id              String        @id @default(uuid())
+  clientTrainerId String
+  schedulerId     String
+  googleEventId   String        @unique
+  meetUrl         String
+  startsAt        DateTime
+  endsAt          DateTime
+  timeZone        String
+  createdAt       DateTime      @default(now())
+  clientTrainer   ClientTrainer @relation(fields: [clientTrainerId], references: [id], onDelete: Cascade)
+  scheduler       User          @relation("ScheduledCallScheduler", fields: [schedulerId], references: [id])
+
+  @@index([clientTrainerId, startsAt])
 }
 
 model Progress {
