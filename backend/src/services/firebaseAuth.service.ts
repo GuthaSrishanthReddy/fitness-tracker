@@ -19,13 +19,22 @@ const unavailable = (reason: string) => {
 
 // Log only fixed categories. Credential error messages can contain sensitive data.
 const credentialFailureCategory = (error: unknown): string => {
-  const message = error instanceof Error ? error.message.toLowerCase() : "";
-  if (message.includes("invalid_grant") || message.includes("invalid jwt")) return "google_rejected_signed_grant";
-  if (message.includes("invalid_client") || message.includes("unauthorized_client")) return "google_rejected_client";
-  if (message.includes("could not load the default credentials") || message.includes("enoent")) return "credentials_file_unavailable";
-  if (message.includes("permission_denied") || message.includes("insufficient permission")) return "permission_denied";
-  if (message.includes("self signed certificate") || message.includes("certificate_verify_failed")) return "tls_certificate_error";
-  if (message.includes("enotfound") || message.includes("econnrefused") || message.includes("timeout")) return "network_error";
+  const record = error && typeof error === "object" ? error as Record<string, any> : {};
+  const message = [
+    typeof error === "string" ? error : "",
+    record.message, record.code, record.cause?.message, record.cause?.code,
+    record.response?.data?.error, record.response?.data?.error_description,
+  ].filter(value => typeof value === "string").join(" ").toLowerCase();
+  if (/invalid.grant|invalid.jwt|invalid.signature|account not found|invalid email/.test(message)) return "google_rejected_signed_grant";
+  if (/invalid.client|unauthorized.client|unauthorized_client/.test(message)) return "google_rejected_client";
+  if (/could not load the default credentials|enoent|no such file/.test(message)) return "credentials_file_unavailable";
+  if (/permission.denied|insufficient.permission|access.denied/.test(message)) return "permission_denied";
+  if (/certificate|self.signed|unable to verify|ssl|tls/.test(message)) return "tls_certificate_error";
+  if (/enotfound|eai_again|econn|etimedout|network|timed.out|timeout|fetch failed/.test(message)) return "network_error";
+  if (/invalid.argument|invalid.value|invalid input|invalid_request/.test(message)) return "invalid_request";
+  if (typeof record.response?.status === "number") return `google_http_${record.response.status}`;
+  if (typeof record.status === "number") return `http_${record.status}`;
+  if (record.name === "GaxiosError" || record.name === "GoogleAuthError") return record.name;
   return "unclassified";
 };
 
