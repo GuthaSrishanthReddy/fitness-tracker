@@ -1,47 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { socketService } from "../services/socket.service";
 import { useAuth } from "./authContextState";
-
-interface Message {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  senderName: string;
-  content: string;
-  createdAt: string;
-}
-
-interface TypingUser {
-  userId: string;
-  conversationId: string;
-  isTyping: boolean;
-}
-
-interface ConversationUser {
-  userId: string;
-  conversationId: string;
-}
-
-interface MessageContextType {
-  messages: Map<string, Message[]>;
-  typingUsers: Map<string, TypingUser[]>;
-  onlineUsers: Set<string>;
-  sendMessage: (conversationId: string, content: string) => void;
-  joinConversation: (conversationId: string) => void;
-  leaveConversation: (conversationId: string) => void;
-  isTyping: (conversationId: string, isTyping: boolean) => void;
-  addMessage: (conversationId: string, message: Message) => void;
-  clearConversationMessages: (conversationId: string) => void;
-}
-
-const MessageContext = createContext<MessageContextType | undefined>(undefined);
+import { MessageContext } from "./messageContextState";
+import type { Message, TypingUser } from "./messageContextState";
 
 interface MessageProviderProps {
   children: ReactNode;
 }
 
-export const MessageProvider: React.FC<MessageProviderProps> = ({ children }) => {
+export const MessageProvider = ({ children }: MessageProviderProps) => {
   const { user } = useAuth();
   // Remount for a new profile so chat history and presence never cross accounts.
   return (
@@ -50,76 +18,112 @@ export const MessageProvider: React.FC<MessageProviderProps> = ({ children }) =>
     </ProfileMessages>
   );
 };
-
-const ProfileMessages = ({ children, profileId }: MessageProviderProps & { profileId?: string }) => {
+const ProfileMessages = ({
+  children,
+  profileId,
+}: MessageProviderProps & { profileId?: string }) => {
   const [messages, setMessages] = useState<Map<string, Message[]>>(new Map());
   const [typingUsers, setTypingUsers] = useState<Map<string, TypingUser[]>>(new Map());
-  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  const [onlineUsers, setOnlineUsers] = useState<Map<string, Set<string>>>(new Map());
+  const [isConnected, setIsConnected] = useState(false);
+  const [connectionGeneration, setConnectionGeneration] = useState(0);
+  const [connectionError, setConnectionError] = useState("");
 
   // Initialize Socket.IO connection
   useEffect(() => {
     if (!profileId) return;
 
-    try {
-      socketService.connect(profileId);
+    const client = socketService.connect(profileId);
 
-      // Set up message listeners
-      socketService.onMessageReceived((message: Message) => {
-        setMessages((prev) => {
-          const conversationMessages = prev.get(message.conversationId) || [];
-          if (conversationMessages.some((existing) => existing.id === message.id)) {
-            return prev;
-          }
-          return new Map(prev).set(message.conversationId, [...conversationMessages, message]);
-        });
+    const addMessage = (message: Message) => {
+      setMessages((prev) => {
+        const conversationMessages = prev.get(message.conversationId) || [];
+        if (conversationMessages.some((existing) => existing.id === message.id)) {
+          return prev;
+        }
+        return new Map(prev).set(message.conversationId, [...conversationMessages, message]);
       });
+    };
 
-      socketService.onUserTyping((data: TypingUser) => {
-        setTypingUsers((prev) => {
-          const conversationTyping = prev.get(data.conversationId) || [];
-          const filtered = conversationTyping.filter((t) => t.userId !== data.userId);
-          if (data.isTyping) {
-            return new Map(prev).set(data.conversationId, [...filtered, data]);
-          }
-          return new Map(prev).set(data.conversationId, filtered);
-        });
+    client.on("connect", () => {
+      setIsConnected(true);
+      setConnectionGeneration((generation) => generation + 1);
+      setConnectionError("");
+    });
+    client.on("disconnect", () => {
+      setIsConnected(false);
+      setTypingUsers(new Map());
+    });
+    client.on("connect_error", (error) => {
+      setIsConnected(false);
+      setConnectionError(error.message || "Chat connection failed.");
+    });
+    client.on("app_error", (error: { message?: string }) => {
+      setConnectionError(error.message || "Chat request failed.");
+    });
+    client.on("message_received", addMessage);
+    client.on("conversation_presence", (data: {
+      conversationId: string;
+      onlineUserIds: string[];
+    }) => {
+      setConnectionError("");
+      setOnlineUsers((previous) =>
+        new Map(previous).set(data.conversationId, new Set(data.onlineUserIds))
+      );
+    });
+    client.on("user_online", (data: { userId: string; conversationId: string }) => {
+      setOnlineUsers((previous) => {
+        const updated = new Map(previous);
+        const users = new Set(updated.get(data.conversationId) ?? []);
+        users.add(data.userId);
+        updated.set(data.conversationId, users);
+        return updated;
       });
-
-      socketService.onUserJoined((data: ConversationUser) => {
-        console.log(`User ${data.userId} joined conversation ${data.conversationId}`);
+    });
+    client.on("user_offline", (data: { userId: string; conversationId: string }) => {
+      setOnlineUsers((previous) => {
+        const updated = new Map(previous);
+        const users = new Set(updated.get(data.conversationId) ?? []);
+        users.delete(data.userId);
+        updated.set(data.conversationId, users);
+        return updated;
       });
-
-      socketService.onUserLeft((data: ConversationUser) => {
-        console.log(`User ${data.userId} left conversation ${data.conversationId}`);
+    });
+    client.on("user_left", (data: { userId: string; conversationId: string }) => {
+      setTypingUsers((previous) => {
+        const updated = new Map(previous);
+        const users = (updated.get(data.conversationId) ?? [])
+          .filter((typingUser) => typingUser.userId !== data.userId);
+        updated.set(data.conversationId, users);
+        return updated;
       });
+    });
 
-      socketService.onUserOnline((data: { userId: string }) => {
-        setOnlineUsers((prev) => new Set(prev).add(data.userId));
+    client.on("user_typing", (data: TypingUser) => {
+      setTypingUsers((prev) => {
+        const conversationTyping = prev.get(data.conversationId) || [];
+        const filtered = conversationTyping.filter((t) => t.userId !== data.userId);
+        if (data.isTyping) {
+          return new Map(prev).set(data.conversationId, [...filtered, data]);
+        }
+        return new Map(prev).set(data.conversationId, filtered);
       });
+    });
 
-      socketService.onUserOffline((data: { userId: string }) => {
-        setOnlineUsers((prev) => {
-          const updated = new Set(prev);
-          updated.delete(data.userId);
-          return updated;
-        });
-      });
-
-      return () => {
-        socketService.disconnect();
-      };
-    } catch (error) {
+    return () => {
       socketService.disconnect();
-      console.error("Failed to initialize Socket.IO:", error);
-    }
+    };
   }, [profileId]);
 
-  const sendMessage = useCallback((conversationId: string, content: string) => {
-    try {
-      socketService.sendMessage(conversationId, content);
-    } catch (error) {
-      console.error("Failed to send message:", error);
-    }
+  const sendMessage = useCallback(async (conversationId: string, content: string) => {
+    const message = await socketService.sendMessage(conversationId, content);
+    setMessages((prev) => {
+      const conversationMessages = prev.get(conversationId) || [];
+      if (conversationMessages.some((existing) => existing.id === message.id)) {
+        return prev;
+      }
+      return new Map(prev).set(conversationId, [...conversationMessages, message]);
+    });
   }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
@@ -156,37 +160,23 @@ const ProfileMessages = ({ children, profileId }: MessageProviderProps & { profi
     });
   }, []);
 
-  const clearConversationMessages = useCallback((conversationId: string) => {
-    setMessages((prev) => {
-      const updated = new Map(prev);
-      updated.delete(conversationId);
-      return updated;
-    });
-  }, []);
-
   return (
     <MessageContext.Provider
       value={{
         messages,
         typingUsers,
         onlineUsers,
+        isConnected,
+        connectionGeneration,
+        connectionError,
         sendMessage,
         joinConversation,
         leaveConversation,
         isTyping,
         addMessage,
-        clearConversationMessages,
       }}
     >
       {children}
     </MessageContext.Provider>
   );
-};
-
-export const useMessages = (): MessageContextType => {
-  const context = useContext(MessageContext);
-  if (!context) {
-    throw new Error("useMessages must be used within a MessageProvider");
-  }
-  return context;
 };

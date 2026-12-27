@@ -1,13 +1,25 @@
 import io, { Socket } from "socket.io-client";
 import { getFirebaseAuth } from "../config/firebase";
 
+export interface RealtimeMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+}
+
+interface SocketAck<T> {
+  ok: boolean;
+  data?: T;
+  message?: string;
+}
+
 let socket: Socket | null = null;
 const conversations = new Set<string>();
 
 export const socketService = {
-  /**
-   * Connect to Socket.IO server
-   */
   connect: (profileId: string): Socket => {
     if (socket) socketService.disconnect();
     const auth = getFirebaseAuth();
@@ -39,11 +51,12 @@ export const socketService = {
     });
 
     socket = client;
-    client.on("connect", () => {
+    const joinConversations = () => {
       for (const conversationId of conversations) {
         client.emit("JOIN_CONVERSATION", { conversationId });
       }
-    });
+    };
+    client.on("connect", joinConversations);
 
     client.on("connect_error", (error) => {
       console.error("Socket connection error:", error);
@@ -60,16 +73,6 @@ export const socketService = {
     return client.connect();
   },
 
-  /**
-   * Get existing socket connection
-   */
-  getSocket: (): Socket | null => {
-    return socket;
-  },
-
-  /**
-   * Disconnect socket
-   */
   disconnect: () => {
     conversations.clear();
     if (socket) {
@@ -79,120 +82,46 @@ export const socketService = {
     }
   },
 
-  /**
-   * Join a conversation
-   */
   joinConversation: (conversationId: string) => {
     if (conversations.has(conversationId)) return;
     conversations.add(conversationId);
     if (socket?.connected) socket.emit("JOIN_CONVERSATION", { conversationId });
   },
 
-  /**
-   * Leave a conversation
-   */
   leaveConversation: (conversationId: string) => {
     conversations.delete(conversationId);
     if (socket?.connected) socket.emit("LEAVE_CONVERSATION", { conversationId });
   },
 
-  /**
-   * Send a message
-   */
   sendMessage: (conversationId: string, content: string) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
+    const activeSocket = socket;
+    if (!activeSocket?.connected) {
+      return Promise.reject(new Error("Chat is reconnecting. Wait a moment and try again."));
     }
-    socket.emit("SEND_MESSAGE", { conversationId, content });
+
+    return new Promise<RealtimeMessage>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error("The message could not be confirmed. Check your connection and reload the chat."));
+      }, 12_000);
+
+      activeSocket.emit(
+        "SEND_MESSAGE",
+        { conversationId, content },
+        (acknowledgement: SocketAck<RealtimeMessage>) => {
+          clearTimeout(timeout);
+          if (!acknowledgement?.ok || !acknowledgement.data) {
+            reject(new Error(acknowledgement?.message || "Message was not sent."));
+            return;
+          }
+          resolve(acknowledgement.data);
+        }
+      );
+    });
   },
 
-  /**
-   * Send typing indicator
-   */
   sendTypingIndicator: (conversationId: string, isTyping: boolean) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
+    if (socket?.connected) {
+      socket.emit("TYPING", { conversationId, isTyping });
     }
-    socket.emit("TYPING", { conversationId, isTyping });
-  },
-
-  /**
-   * Listen to messages
-   */
-  onMessageReceived: (callback: (message: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("message_received", callback);
-  },
-
-  /**
-   * Listen to user typing
-   */
-  onUserTyping: (callback: (data: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("user_typing", callback);
-  },
-
-  /**
-   * Listen to user joined
-   */
-  onUserJoined: (callback: (data: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("user_joined", callback);
-  },
-
-  /**
-   * Listen to user left
-   */
-  onUserLeft: (callback: (data: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("user_left", callback);
-  },
-
-  /**
-   * Listen to user online
-   */
-  onUserOnline: (callback: (data: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("user_online", callback);
-  },
-
-  /**
-   * Listen to user offline
-   */
-  onUserOffline: (callback: (data: any) => void) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.on("user_offline", callback);
-  },
-
-  /**
-   * Remove listener
-   */
-  removeListener: (event: string) => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.off(event);
-  },
-
-  /**
-   * Remove all listeners
-   */
-  removeAllListeners: () => {
-    if (!socket) {
-      throw new Error("Socket not connected");
-    }
-    socket.removeAllListeners();
   },
 };

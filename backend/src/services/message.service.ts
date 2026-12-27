@@ -41,7 +41,20 @@ export const messageService = {
   /**
    * Send a message in a conversation
    */
-  async sendMessage(conversationId: string, userId: string, data: any) {
+  async sendMessage(
+    conversationId: string,
+    userId: string,
+    data: { content: string }
+  ) {
+    const content = data.content.trim();
+    if (!content || content.length > 2000) {
+      const err = new Error("Message must be between 1 and 2000 characters.") as Error & {
+        statusCode?: number;
+      };
+      err.statusCode = 400;
+      throw err;
+    }
+
     const conversation = await prisma.conversation.findFirst({
       where: {
         id: conversationId,
@@ -60,7 +73,7 @@ export const messageService = {
       data: {
         conversationId,
         senderId: userId,
-        content: data.content,
+        content,
       },
       include: {
         sender: {

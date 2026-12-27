@@ -23,6 +23,9 @@ in `src/config/env.ts`. Vite reads the same directory.
 - Supply `GOOGLE_API_KEY` and `SPOONACULAR_API_KEY` for the AI and food services.
 - For local development, use `PORT=5000`, `FRONTEND_URL=http://localhost:5173`
   and `VITE_API_BASE_URL=http://localhost:5000/api`.
+- For call scheduling, configure `GOOGLE_CALENDAR_CLIENT_ID`,
+  `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` and
+  optionally `GOOGLE_CALENDAR_ID=primary`.
 
 ## Firebase Authentication
 
@@ -61,6 +64,11 @@ the session. Remove any obsolete `JWT_SECRET` from the environment.
 - Set the Socket.IO handshake's `auth` to `{ token: idToken, profileId }`.
   The API checks that the profile belongs to the verified identity for
   both HTTP and Socket.IO.
+- Join a conversation with `JOIN_CONVERSATION`; the server only joins a room
+  after verifying membership. `SEND_MESSAGE` persists the message before
+  broadcasting `message_received` and acknowledging success. Presence and
+  typing events are scoped to conversations the authenticated profile belongs
+  to; clients should reload history after reconnecting.
 
 ### Existing accounts
 
@@ -107,8 +115,10 @@ the Google account with the destination address. To use a password, select
 
 Scheduling creates a 60-minute Google Calendar event in the shared account's
 calendar, generates a Google Meet link, and emails invitations to both the
-trainer and client. Either member of an active trainer-client assignment can
-schedule the call. Times are selected in the scheduler's local time zone.
+trainer and client using their verified Firebase profile emails. Either member
+of an active trainer-client assignment can schedule the call. Times are
+selected in the scheduler's local time zone. The Meet conference is checked
+before the event and link are saved.
 
 1. In Google Cloud Console, enable the Google Calendar API and create a
    **Desktop app** OAuth client. Add the client ID and secret to the repo root

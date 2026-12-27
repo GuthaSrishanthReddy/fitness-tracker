@@ -36,6 +36,36 @@
   color: #666;
 }
 
+.online-status__indicator::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: #9ca3af;
+}
+
+.online-status__indicator--online::before {
+  background-color: #22c55e;
+}
+
+.messaging-connection-error,
+.messaging-send-error,
+.messaging-presence {
+  margin: 0;
+  padding: 8px 12px;
+  color: #9f1239;
+  background: #fff1f2;
+  font-size: 0.875rem;
+}
+
+.messaging-presence {
+  color: #4b5563;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;

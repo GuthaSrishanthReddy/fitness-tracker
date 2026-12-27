@@ -1,6 +1,5 @@
 /**
- * Map to track which users are connected via Socket.IO
- * Structure: { userId: socketId }
+ * Map to track each user's active Socket.IO connections.
  */
 const connectedUsers = new Map<string, Set<string>>();
 

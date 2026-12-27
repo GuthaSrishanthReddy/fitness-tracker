@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useConversationMessages, useMessageSender } from "../hooks/useMessaging";
 import { useAuth } from "../context/authContextState";
-import { useMessages } from "../context/MessageContext";
+import { useMessages } from "../context/messageContextState";
 import { fetchMessages } from "../services/chat.service";
 import "./MessagingComponent.css";
 
 interface MessagingComponentProps {
   conversationId: string;
+  otherUserId?: string;
   otherUserName: string;
   showHeader?: boolean;
 }
@@ -17,27 +18,38 @@ interface MessagingComponentProps {
  */
 export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   conversationId,
+  otherUserId,
   otherUserName,
   showHeader = true,
 }) => {
   const { user } = useAuth();
-  const { clearConversationMessages, addMessage } = useMessages();
+  const {
+    addMessage,
+    onlineUsers,
+    isConnected,
+    connectionGeneration,
+    connectionError,
+  } = useMessages();
   const { messages, isAnyoneTyping, getTypingUserNames } =
     useConversationMessages(conversationId);
-  const { sendMessage, setTyping, isLoading } = useMessageSender(conversationId);
+  const { sendMessage, setTyping, isLoading, sendError } =
+    useMessageSender(conversationId);
 
   const [inputValue, setInputValue] = useState("");
   const [senderNames] = useState<Map<string, string>>(new Map());
+  const [historyError, setHistoryError] = useState<{
+    conversationId: string;
+    message: string;
+  } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
-
     const loadHistory = async () => {
       try {
-        clearConversationMessages(conversationId);
         const history = await fetchMessages(conversationId);
         if (cancelled) return;
+        setHistoryError(null);
 
         history.forEach((message) => {
           addMessage(conversationId, {
@@ -54,6 +66,14 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
         });
       } catch (error) {
         console.error("Failed to load message history:", error);
+        if (!cancelled) {
+          setHistoryError({
+            conversationId,
+            message: error instanceof Error
+              ? error.message
+              : "Could not load message history.",
+          });
+        }
       }
     };
 
@@ -61,7 +81,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [conversationId, clearConversationMessages, addMessage]);
+  }, [conversationId, connectionGeneration, addMessage]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -75,18 +95,19 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
     });
   }, [messages, senderNames]);
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (inputValue.trim()) {
-      sendMessage(inputValue);
-      setInputValue("");
-      setTyping(false);
+      const sent = await sendMessage(inputValue);
+      if (sent) {
+        setInputValue("");
+        setTyping(false);
+      }
     }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(e.target.value);
-    // Set typing indicator
-    setTyping(true);
+    setTyping(Boolean(e.target.value.trim()));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -97,6 +118,14 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   };
 
   const typingUserNames = getTypingUserNames(senderNames);
+  const isOtherUserOnline = Boolean(
+    otherUserId && onlineUsers.get(conversationId)?.has(otherUserId)
+  );
+  const connectionStatus = !isConnected
+    ? connectionError || "Connecting to chat…"
+    : isOtherUserOnline
+      ? "Online"
+      : "Offline";
 
   return (
     <div className="messaging-container">
@@ -104,13 +133,41 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
         <div className="messaging-header">
           <h2>{otherUserName}</h2>
           <div className="online-status">
-            <span>Direct message</span>
+            <span
+              className={`online-status__indicator ${isOtherUserOnline ? "online-status__indicator--online" : ""}`}
+              aria-live="polite"
+            >
+              {connectionStatus}
+            </span>
           </div>
         </div>
       )}
 
+      {!showHeader && (
+        <p
+          className="messaging-presence"
+          role={connectionError && isConnected ? "alert" : "status"}
+          aria-live="polite"
+        >
+          {connectionStatus}
+        </p>
+      )}
+
+      {showHeader && connectionError && (
+        <p
+          className="messaging-connection-error"
+          role={isConnected ? "alert" : "status"}
+        >
+          {connectionError}
+        </p>
+      )}
+
       <div className="messages-container">
-        {messages.length === 0 ? (
+        {historyError?.conversationId === conversationId ? (
+          <div className="no-messages" role="alert">
+            <p>{historyError.message}</p>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="no-messages">
             <p>No messages yet. Start a conversation!</p>
           </div>
@@ -157,20 +214,25 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           type="text"
           value={inputValue}
           onChange={handleInputChange}
-          onKeyPress={handleKeyPress}
+          onKeyDown={handleKeyPress}
           placeholder="Type a message..."
-          disabled={isLoading}
+          disabled={isLoading || !isConnected}
           className="message-input-field"
         />
         <button
           type="button"
           onClick={handleSendMessage}
-          disabled={isLoading || !inputValue.trim()}
+          disabled={isLoading || !inputValue.trim() || !isConnected}
           className="send-button"
         >
           {isLoading ? "Sending..." : "Send"}
         </button>
       </div>
+      {sendError && (
+        <p className="messaging-send-error" role="alert">
+          {sendError}
+        </p>
+      )}
     </div>
   );
 };

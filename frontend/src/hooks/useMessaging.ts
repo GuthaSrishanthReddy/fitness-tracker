@@ -1,24 +1,8 @@
-import { useEffect, useState, useCallback, useRef } from "react";
-import { useMessages } from "../context/MessageContext";
-
-interface Message {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  senderName: string;
-  content: string;
-  createdAt: string;
-}
-
-interface TypingUser {
-  userId: string;
-  conversationId: string;
-}
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useMessages } from "../context/messageContextState";
 
 export const useConversationMessages = (conversationId: string) => {
   const { messages: allMessages, typingUsers: allTypingUsers, joinConversation, leaveConversation } = useMessages();
-  const [conversationMessages, setConversationMessages] = useState<Message[]>([]);
-  const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
 
   // Join conversation on mount
   useEffect(() => {
@@ -29,15 +13,11 @@ export const useConversationMessages = (conversationId: string) => {
     };
   }, [conversationId, joinConversation, leaveConversation]);
 
-  // Update conversation messages when global messages change
-  useEffect(() => {
-    setConversationMessages(allMessages.get(conversationId) || []);
-  }, [allMessages, conversationId]);
-
-  // Update typing users when global typing users change
-  useEffect(() => {
-    setTypingUsers(allTypingUsers.get(conversationId) || []);
-  }, [allTypingUsers, conversationId]);
+  const conversationMessages = allMessages.get(conversationId) || [];
+  const typingUsers = useMemo(
+    () => allTypingUsers.get(conversationId) ?? [],
+    [allTypingUsers, conversationId]
+  );
 
   const isAnyoneTyping = useCallback(() => {
     return typingUsers.length > 0;
@@ -58,21 +38,30 @@ export const useConversationMessages = (conversationId: string) => {
 export const useMessageSender = (conversationId: string) => {
   const { sendMessage, isTyping } = useMessages();
   const [isLoading, setIsLoading] = useState(false);
+  const [sendError, setSendError] = useState("");
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+  }, [conversationId]);
 
   const handleSendMessage = useCallback(
     async (content: string) => {
       if (!content.trim()) {
-        return;
+        return false;
       }
 
       setIsLoading(true);
+      setSendError("");
       try {
-        sendMessage(conversationId, content);
-        // Stop typing indicator when message is sent
+        await sendMessage(conversationId, content);
         isTyping(conversationId, false);
+        return true;
       } catch (error) {
-        console.error("Error sending message:", error);
+        setSendError(
+          error instanceof Error ? error.message : "Message was not sent."
+        );
+        return false;
       } finally {
         setIsLoading(false);
       }
@@ -101,5 +90,6 @@ export const useMessageSender = (conversationId: string) => {
     sendMessage: handleSendMessage,
     setTyping: handleTyping,
     isLoading,
+    sendError,
   };
 };

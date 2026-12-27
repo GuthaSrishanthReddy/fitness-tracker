@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import MessagingComponent from "../components/MessagingComponent";
 import { useAuth } from "../context/authContextState";
-import { useMessages } from "../context/MessageContext";
+import { useMessages } from "../context/messageContextState";
 import { api } from "../services/api";
 
 interface Conversation {
@@ -124,6 +124,7 @@ export const MessagingPageExample: React.FC = () => {
         {selectedConversation && otherParticipant ? (
           <MessagingComponent
             conversationId={selectedConversationId!}
+            otherUserId={otherParticipant.id}
             otherUserName={otherParticipant.name}
           />
         ) : (
@@ -199,6 +200,7 @@ export const TrainerUserMessagingExample: React.FC<{
   return (
     <MessagingComponent
       conversationId={conversationId}
+      otherUserId={otherUserId}
       otherUserName={otherUserName}
       showHeader={false}
     />
