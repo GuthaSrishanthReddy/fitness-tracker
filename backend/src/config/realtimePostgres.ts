@@ -3,6 +3,17 @@ import { env } from "./env";
 
 let pool: Pool | undefined;
 
+export const logRealtimePostgresError = (source: string, error: Error) => {
+  const errorCode =
+    "code" in error && typeof error.code === "string" ? error.code : error.name;
+  const safeMessage = error.message
+    .replace(/\bpostgres(?:ql)?:\/\/[^\s]+/gi, "[connection string]")
+    .replace(/\b(password)\s*[=:]\s*[^&\s,;]+/gi, "$1=[redacted]")
+    .replace(/\b(user)\s+["'][^"']+["']/gi, '$1 "[redacted]"')
+    .slice(0, 160);
+  console.error(`${source}:`, errorCode, safeMessage || "No error message");
+};
+
 export const useRealtimePostgres = () =>
   !env.REDIS_URL && Boolean(process.env.VERCEL || process.env.REALTIME_DATABASE_URL);
 
@@ -36,11 +47,9 @@ export const getRealtimePostgres = (): Pool => {
       connectionTimeoutMillis: 8000,
       idleTimeoutMillis: 30000,
     });
-    pool.on("error", (error) => {
-      const errorCode =
-        "code" in error && typeof error.code === "string" ? error.code : error.name;
-      console.error("Realtime PostgreSQL connection error:", errorCode);
-    });
+    pool.on("error", (error) =>
+      logRealtimePostgresError("Realtime PostgreSQL connection error", error)
+    );
   }
   return pool;
 };

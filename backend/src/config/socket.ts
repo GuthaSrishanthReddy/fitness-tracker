@@ -9,15 +9,14 @@ import {
   getRealtimeRedisPublisher,
   getRealtimeRedisSubscriber,
 } from "./realtimeRedis";
-import { ensureRealtimePostgresReady, getRealtimePostgres, useRealtimePostgres } from "./realtimePostgres";
+import {
+  ensureRealtimePostgresReady,
+  getRealtimePostgres,
+  logRealtimePostgresError,
+  useRealtimePostgres,
+} from "./realtimePostgres";
 
 let io: SocketIOServer | undefined;
-
-const logPostgresAdapterError = (error: Error) => {
-  const errorCode =
-    "code" in error && typeof error.code === "string" ? error.code : error.name;
-  console.error("Realtime PostgreSQL adapter error:", errorCode);
-};
 
 export const initializeSocket = (
   server: HTTPServer,
@@ -39,7 +38,8 @@ export const initializeSocket = (
     ));
   } else if (useRealtimePostgres()) {
     io.adapter(createPostgresAdapter(getRealtimePostgres(), {
-      errorHandler: logPostgresAdapterError,
+      errorHandler: (error) =>
+        logRealtimePostgresError("Realtime PostgreSQL adapter error", error),
     }));
   }
 
