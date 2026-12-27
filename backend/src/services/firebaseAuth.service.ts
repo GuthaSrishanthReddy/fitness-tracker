@@ -17,6 +17,14 @@ const unavailable = (reason: string) => {
   });
 };
 
+// Firebase accepts PEM surrounded by quotes or spaces, but Node's signer does not.
+// Keep only the PEM block when it is present and normalize escaped newlines.
+const normalizePrivateKey = (value: string): string => {
+  const normalized = value.replace(/\\n/g, "\n").trim();
+  const pem = normalized.match(/-----BEGIN (RSA )?PRIVATE KEY-----[\s\S]*?-----END \1PRIVATE KEY-----/);
+  return pem ? pem[0] : normalized;
+};
+
 // Log only fixed categories. Credential error messages can contain sensitive data.
 const credentialFailureCategory = (error: unknown): string => {
   const record = error && typeof error === "object" ? error as Record<string, any> : {};
@@ -68,7 +76,7 @@ export const getFirebaseAuth = () => {
         ? cert({
             projectId: env.FIREBASE_PROJECT_ID,
             clientEmail: env.FIREBASE_CLIENT_EMAIL,
-            privateKey: env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n"),
+            privateKey: normalizePrivateKey(env.FIREBASE_PRIVATE_KEY),
           })
         : undefined;
     const app =
