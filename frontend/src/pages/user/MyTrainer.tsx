@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchMyTrainer } from "../../services/user.service";
 import type { AssignedTrainer } from "../../types/trainer.types";
+import ChatLauncher from "../../components/messaging/ChatLauncher";
 import "./MyTrainer.css";
 
 const MyTrainer = () => {
@@ -52,72 +53,70 @@ const MyTrainer = () => {
       <h2>My Trainer</h2>
 
       {assignment ? (
-        <>
-          <div className="my-trainer__details">
-            <div className="my-trainer__identity">
-              <div>
-                <p className="my-trainer__eyebrow">Assigned trainer</p>
-                <h3>{assignment.trainer.user.name}</h3>
-                <p className="my-trainer__email">{assignment.trainer.user.email}</p>
-              </div>
+        <div className="my-trainer__details">
+          <div className="my-trainer__identity">
+            <div>
+              <p className="my-trainer__eyebrow">Assigned trainer</p>
+              <h3>{assignment.trainer.user.name}</h3>
+              <p className="my-trainer__email">{assignment.trainer.user.email}</p>
+            </div>
+            <div className="my-trainer__actions">
               <span className="my-trainer__since">
                 Since {new Date(assignment.createdAt).toLocaleDateString()}
               </span>
-            </div>
-
-            <div className="my-trainer__stats">
-              <article className="my-trainer__stat-card">
-                <strong>{assignment.trainer.experienceYears}+ years</strong>
-                <p>Coaching experience</p>
-              </article>
-              <article className="my-trainer__stat-card">
-                <strong>{assignment.trainer.qualifications.length}</strong>
-                <p>Qualifications</p>
-              </article>
-              <article className="my-trainer__stat-card">
-                <strong>{assignment.trainer.expertise.length}</strong>
-                <p>Expertise areas</p>
-              </article>
-            </div>
-
-            <div className="my-trainer__section">
-              <h4>Expertise</h4>
-              <div className="my-trainer__tags">
-                {assignment.trainer.expertise.length > 0 ? (
-                  assignment.trainer.expertise.map((item) => (
-                    <span key={item} className="my-trainer__tag">
-                      {item}
-                    </span>
-                  ))
-                ) : (
-                  <p className="my-trainer__empty">No expertise added yet.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="my-trainer__section">
-              <h4>Qualifications</h4>
-              <div className="my-trainer__tags">
-                {assignment.trainer.qualifications.length > 0 ? (
-                  assignment.trainer.qualifications.map((item) => (
-                    <span key={item} className="my-trainer__tag my-trainer__tag--soft">
-                      {item}
-                    </span>
-                  ))
-                ) : (
-                  <p className="my-trainer__empty">No qualifications listed yet.</p>
-                )}
-              </div>
+              <ChatLauncher
+                otherUserId={assignment.trainer.userId}
+                otherUserName={assignment.trainer.user.name}
+                buttonLabel="Contact trainer"
+              />
             </div>
           </div>
 
-          <div className="my-trainer__chat">
-            <div className="my-trainer__chat-placeholder">
-              <h4>Trainer communication</h4>
-              <p>Chat can be connected here next using your existing messaging flow.</p>
+          <div className="my-trainer__stats">
+            <article className="my-trainer__stat-card">
+              <strong>{assignment.trainer.experienceYears}+ years</strong>
+              <p>Coaching experience</p>
+            </article>
+            <article className="my-trainer__stat-card">
+              <strong>{assignment.trainer.qualifications.length}</strong>
+              <p>Qualifications</p>
+            </article>
+            <article className="my-trainer__stat-card">
+              <strong>{assignment.trainer.expertise.length}</strong>
+              <p>Expertise areas</p>
+            </article>
+          </div>
+
+          <div className="my-trainer__section">
+            <h4>Expertise</h4>
+            <div className="my-trainer__tags">
+              {assignment.trainer.expertise.length > 0 ? (
+                assignment.trainer.expertise.map((item) => (
+                  <span key={item} className="my-trainer__tag">
+                    {item}
+                  </span>
+                ))
+              ) : (
+                <p className="my-trainer__empty">No expertise added yet.</p>
+              )}
             </div>
           </div>
-        </>
+
+          <div className="my-trainer__section">
+            <h4>Qualifications</h4>
+            <div className="my-trainer__tags">
+              {assignment.trainer.qualifications.length > 0 ? (
+                assignment.trainer.qualifications.map((item) => (
+                  <span key={item} className="my-trainer__tag my-trainer__tag--soft">
+                    {item}
+                  </span>
+                ))
+              ) : (
+                <p className="my-trainer__empty">No qualifications listed yet.</p>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="my-trainer__details">
           <p className="my-trainer__empty">

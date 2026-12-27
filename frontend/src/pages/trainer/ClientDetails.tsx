@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchTrainerClientDetails, removeClient } from "../../services/trainer.service";
 import type { ClientProgressDetails } from "../../types/client.types";
+import ChatLauncher from "../../components/messaging/ChatLauncher";
 import "./ClientDetails.css";
 
 const ClientDetails = () => {
@@ -86,6 +87,11 @@ const ClientDetails = () => {
             <span className="client-details__since">
               Since {new Date(details.assignment.createdAt).toLocaleDateString()}
             </span>
+            <ChatLauncher
+              otherUserId={details.assignment.user.id}
+              otherUserName={details.assignment.user.name}
+              buttonLabel="Message client"
+            />
             <button
               className="danger-btn"
               onClick={handleRemove}
@@ -179,6 +185,7 @@ const ClientDetails = () => {
           </p>
         )}
       </section>
+
     </div>
   );
 };
