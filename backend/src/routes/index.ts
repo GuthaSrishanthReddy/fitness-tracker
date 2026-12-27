@@ -10,6 +10,7 @@ import supplementRoutes from "./supplement.routes";
 import messageRoutes from "./message.routes";
 import aiRoutes from "./ai.routes";
 import rulesRoutes from "./rules.routes";
+import callRoutes from "./call.routes";
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use("/supplements", supplementRoutes);
 router.use("/messages", messageRoutes);
 router.use("/ai", aiRoutes);
 router.use("/rules", rulesRoutes);
+router.use("/calls", callRoutes);
 
 export default router;
