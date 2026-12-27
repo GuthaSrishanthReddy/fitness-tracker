@@ -29,7 +29,12 @@ const credentialFailureCategory = (error: unknown): string => {
   if (/invalid.client|unauthorized.client|unauthorized_client/.test(message)) return "google_rejected_client";
   if (/could not load the default credentials|enoent|no such file/.test(message)) return "credentials_file_unavailable";
   if (/permission.denied|insufficient.permission|access.denied/.test(message)) return "permission_denied";
-  if (/certificate|self.signed|unable to verify|ssl|tls/.test(message)) return "tls_certificate_error";
+  if (/self.signed.cert|self signed certificate/.test(message)) return "tls_self_signed_certificate";
+  if (/unable.to.get.issuer.cert|unable.to.verify.leaf.signature|unable to verify the first certificate/.test(message)) return "tls_untrusted_certificate_chain";
+  if (/cert.has.expired|certificate has expired/.test(message)) return "tls_certificate_expired";
+  if (/tls.cert.altname.invalid|hostname.*does not match/.test(message)) return "tls_certificate_hostname_mismatch";
+  if (/invalid jwt.*certificate|invalid.certificate|certificate.*invalid/.test(message)) return "google_invalid_certificate";
+  if (/certificate|\bssl\b|\btls\b/.test(message)) return "certificate_other";
   if (/enotfound|eai_again|econn|etimedout|network|timed.out|timeout|fetch failed/.test(message)) return "network_error";
   if (/invalid.argument|invalid.value|invalid input|invalid_request/.test(message)) return "invalid_request";
   if (typeof record.response?.status === "number") return `google_http_${record.response.status}`;
