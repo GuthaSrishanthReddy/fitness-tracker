@@ -17,6 +17,18 @@ const unavailable = (reason: string) => {
   });
 };
 
+// Log only fixed categories. Credential error messages can contain sensitive data.
+const credentialFailureCategory = (error: unknown): string => {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  if (message.includes("invalid_grant") || message.includes("invalid jwt")) return "google_rejected_signed_grant";
+  if (message.includes("invalid_client") || message.includes("unauthorized_client")) return "google_rejected_client";
+  if (message.includes("could not load the default credentials") || message.includes("enoent")) return "credentials_file_unavailable";
+  if (message.includes("permission_denied") || message.includes("insufficient permission")) return "permission_denied";
+  if (message.includes("self signed certificate") || message.includes("certificate_verify_failed")) return "tls_certificate_error";
+  if (message.includes("enotfound") || message.includes("econnrefused") || message.includes("timeout")) return "network_error";
+  return "unclassified";
+};
+
 export const getFirebaseAuth = () => {
   if (!env.FIREBASE_PROJECT_ID) throw unavailable("Missing FIREBASE_PROJECT_ID");
 
@@ -107,6 +119,13 @@ export const verifyFirebaseIdToken = async (
       code === "auth/user-disabled"
     ) {
       throw invalidToken();
+    }
+    if (code === "app/invalid-credential") {
+      console.error(
+        "Firebase credential failure category:",
+        credentialFailureCategory(error),
+        env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY ? "service_account" : "default_credentials"
+      );
     }
     throw unavailable(typeof code === "string" ? code : "Token verification failed");
   }
