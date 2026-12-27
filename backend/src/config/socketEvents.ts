@@ -32,6 +32,11 @@ export const setupSocketEvents = () => {
       return;
     }
 
+    const { token, profileId } = socket.handshake.auth;
+    if (typeof token !== "string" || !token || typeof profileId !== "string" || !profileId) {
+      return next(new Error("Authentication failed"));
+    }
+
     try {
       await ensureSocketInfrastructure();
     } catch (error) {
@@ -44,11 +49,6 @@ export const setupSocketEvents = () => {
     }
 
     try {
-      const { token, profileId } = socket.handshake.auth;
-      if (typeof token !== "string" || !token || typeof profileId !== "string" || !profileId) {
-        return next(new Error("Authentication failed"));
-      }
-
       const { user, expiresAt } = await authenticateRequest(token, profileId);
       if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
         return next(new Error("Authentication failed"));
