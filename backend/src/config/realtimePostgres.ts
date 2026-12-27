@@ -4,14 +4,18 @@ import { env } from "./env";
 let pool: Pool | undefined;
 
 export const logRealtimePostgresError = (source: string, error: Error) => {
-  const errorCode =
-    "code" in error && typeof error.code === "string" ? error.code : error.name;
-  const safeMessage = error.message
-    .replace(/\bpostgres(?:ql)?:\/\/[^\s]+/gi, "[connection string]")
-    .replace(/\b(password)\s*[=:]\s*[^&\s,;]+/gi, "$1=[redacted]")
-    .replace(/\b(user)\s+["'][^"']+["']/gi, '$1 "[redacted]"')
-    .slice(0, 160);
-  console.error(`${source}:`, errorCode, safeMessage || "No error message");
+  const describe = (candidate: Error) => {
+    const code =
+      "code" in candidate && typeof candidate.code === "string" ? candidate.code : candidate.name;
+    const message = candidate.message
+      .replace(/\bpostgres(?:ql)?:\/\/[^\s]+/gi, "[connection string]")
+      .replace(/\b(password)\s*[=:]\s*[^&\s,;]+/gi, "$1=[redacted]")
+      .replace(/\b(user)\s+["'][^"']+["']/gi, '$1 "[redacted]"')
+      .slice(0, 160);
+    return `${code}: ${message || "No error message"}`;
+  };
+  const cause = "cause" in error && error.cause instanceof Error ? error.cause : undefined;
+  console.error(`${source}:`, describe(error), cause ? `Cause: ${describe(cause)}` : "");
 };
 
 export const useRealtimePostgres = () =>
