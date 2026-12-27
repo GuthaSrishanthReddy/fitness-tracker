@@ -28,7 +28,11 @@ export const getRealtimePostgres = (): Pool => {
       connectionTimeoutMillis: 8000,
       idleTimeoutMillis: 30000,
     });
-    pool.on("error", () => console.error("Realtime PostgreSQL connection error."));
+    pool.on("error", (error) => {
+      const errorCode =
+        "code" in error && typeof error.code === "string" ? error.code : error.name;
+      console.error("Realtime PostgreSQL connection error:", errorCode);
+    });
   }
   return pool;
 };

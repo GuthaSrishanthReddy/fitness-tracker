@@ -13,6 +13,12 @@ import { ensureRealtimePostgresReady, getRealtimePostgres, useRealtimePostgres }
 
 let io: SocketIOServer | undefined;
 
+const logPostgresAdapterError = (error: Error) => {
+  const errorCode =
+    "code" in error && typeof error.code === "string" ? error.code : error.name;
+  console.error("Realtime PostgreSQL adapter error:", errorCode);
+};
+
 export const initializeSocket = (
   server: HTTPServer,
   options: { path?: string } = {}
@@ -33,7 +39,7 @@ export const initializeSocket = (
     ));
   } else if (useRealtimePostgres()) {
     io.adapter(createPostgresAdapter(getRealtimePostgres(), {
-      errorHandler: () => console.error("Realtime PostgreSQL adapter error."),
+      errorHandler: logPostgresAdapterError,
     }));
   }
 
