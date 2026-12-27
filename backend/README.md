@@ -164,7 +164,10 @@ and presence events between instances using LISTEN/NOTIFY. Run migrations before
 starting the deployment to create the Socket.IO attachment table. Use a direct
 or session-pooled connection for `DIRECT_URL` or `REALTIME_DATABASE_URL`.
 Transaction poolers do not support persistent LISTEN subscriptions. Set
-`REALTIME_DATABASE_CA` when the database requires a custom trusted CA.
+`REALTIME_DATABASE_CA` to the database root certificate (downloaded from
+Supabase Database settings) to enable certificate and hostname verification.
+With only `sslmode=require`, PostgreSQL traffic is encrypted without verifying
+the server certificate, matching libpq's `require` behavior.
 `REDIS_URL` remains an optional alternative when Redis is available.
 
 Configure the Vercel project with the repository root as its root directory and

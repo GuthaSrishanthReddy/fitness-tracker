@@ -16,14 +16,22 @@ export const getRealtimePostgres = (): Pool => {
     if (connection.port === "6543") {
       throw new Error("Realtime PostgreSQL requires a direct or session-pooled connection.");
     }
+    const sslMode = connection.searchParams.get("sslmode");
     const ca = env.REALTIME_DATABASE_CA?.replace(/\\n/g, "\n");
+    let ssl: { ca: string; rejectUnauthorized: true } | { rejectUnauthorized: false } | undefined;
     if (ca) {
       connection.searchParams.delete("sslmode");
       connection.searchParams.delete("sslrootcert");
+      ssl = { ca, rejectUnauthorized: true };
+    } else if (sslMode === "require") {
+      // node-postgres treats sslmode=require as certificate-verified TLS; libpq's
+      // require mode only guarantees encryption, which is what Supabase URLs use.
+      connection.searchParams.delete("sslmode");
+      ssl = { rejectUnauthorized: false };
     }
     pool = new Pool({
       connectionString: connection.toString(),
-      ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
+      ...(ssl ? { ssl } : {}),
       max: 4,
       connectionTimeoutMillis: 8000,
       idleTimeoutMillis: 30000,
