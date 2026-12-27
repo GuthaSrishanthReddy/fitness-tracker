@@ -68,7 +68,15 @@ const readGoogleProvider = async (): Promise<boolean | null> => {
   try {
     const { credential, projectId } = getFirebaseAuth().app.options;
     if (!credential || !projectId) return null;
-    const token = await credential.getAccessToken();
+    const token = await credential.getAccessToken().catch((error: unknown) => {
+      console.error(
+        "Firebase credential failure category:",
+        credentialFailureCategory(error),
+        env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY ? "service_account" : "default_credentials"
+      );
+      return null;
+    });
+    if (!token) return null;
     const response = await fetch(
       `https://identitytoolkit.googleapis.com/admin/v2/projects/${encodeURIComponent(projectId)}/defaultSupportedIdpConfigs/google.com?fields=enabled`,
       {
