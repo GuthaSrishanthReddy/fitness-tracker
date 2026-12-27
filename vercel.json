@@ -5,6 +5,10 @@
   "outputDirectory": "frontend/dist",
   "routes": [
     {
+      "src": "/api/socket/(.*)",
+      "dest": "/api/socket.js?path=$1"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/api/index.js?path=$1"
     },
@@ -15,5 +19,10 @@
       "src": "/(.*)",
       "dest": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/socket.js": {
+      "maxDuration": 300
+    }
+  }
 }

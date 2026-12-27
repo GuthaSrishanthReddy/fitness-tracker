@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { socketService } from "../services/socket.service";
 import { useAuth } from "./authContextState";
@@ -28,12 +28,17 @@ const ProfileMessages = ({
   const [isConnected, setIsConnected] = useState(false);
   const [connectionGeneration, setConnectionGeneration] = useState(0);
   const [connectionError, setConnectionError] = useState("");
+  const [hasActiveConversations, setHasActiveConversations] = useState(false);
+  const activeConversations = useRef(new Set<string>());
 
   // Initialize Socket.IO connection
   useEffect(() => {
-    if (!profileId) return;
+    if (!profileId || !hasActiveConversations) return;
 
     const client = socketService.connect(profileId);
+    for (const conversationId of activeConversations.current) {
+      socketService.joinConversation(conversationId);
+    }
 
     const addMessage = (message: Message) => {
       setMessages((prev) => {
@@ -41,14 +46,17 @@ const ProfileMessages = ({
         if (conversationMessages.some((existing) => existing.id === message.id)) {
           return prev;
         }
-        return new Map(prev).set(message.conversationId, [...conversationMessages, message]);
+        return new Map(prev).set(message.conversationId, [...conversationMessages, message]
+          .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
       });
     };
 
     client.on("connect", () => {
       setIsConnected(true);
-      setConnectionGeneration((generation) => generation + 1);
       setConnectionError("");
+    });
+    client.on("conversation_joined", () => {
+      setConnectionGeneration((generation) => generation + 1);
     });
     client.on("disconnect", () => {
       setIsConnected(false);
@@ -112,8 +120,11 @@ const ProfileMessages = ({
 
     return () => {
       socketService.disconnect();
+      setIsConnected(false);
+      setTypingUsers(new Map());
+      setOnlineUsers(new Map());
     };
-  }, [profileId]);
+  }, [profileId, hasActiveConversations]);
 
   const sendMessage = useCallback(async (conversationId: string, content: string) => {
     const message = await socketService.sendMessage(conversationId, content);
@@ -122,11 +133,14 @@ const ProfileMessages = ({
       if (conversationMessages.some((existing) => existing.id === message.id)) {
         return prev;
       }
-      return new Map(prev).set(conversationId, [...conversationMessages, message]);
+      return new Map(prev).set(conversationId, [...conversationMessages, message]
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
     });
   }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
+    activeConversations.current.add(conversationId);
+    setHasActiveConversations(true);
     try {
       socketService.joinConversation(conversationId);
     } catch (error) {
@@ -135,6 +149,8 @@ const ProfileMessages = ({
   }, []);
 
   const leaveConversation = useCallback((conversationId: string) => {
+    activeConversations.current.delete(conversationId);
+    setHasActiveConversations(activeConversations.current.size > 0);
     try {
       socketService.leaveConversation(conversationId);
     } catch (error) {
@@ -156,7 +172,8 @@ const ProfileMessages = ({
       if (conversationMessages.some((existing) => existing.id === message.id)) {
         return prev;
       }
-      return new Map(prev).set(conversationId, [...conversationMessages, message]);
+      return new Map(prev).set(conversationId, [...conversationMessages, message]
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
     });
   }, []);
 

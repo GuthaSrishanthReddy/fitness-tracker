@@ -1,0 +1,38 @@
+import { Pool } from "pg";
+import { env } from "./env";
+
+let pool: Pool | undefined;
+
+export const useRealtimePostgres = () =>
+  !env.REDIS_URL && Boolean(process.env.VERCEL || process.env.REALTIME_DATABASE_URL);
+
+export const getRealtimePostgres = (): Pool => {
+  if (!env.REALTIME_DATABASE_URL) {
+    throw new Error("A direct or session-pooled PostgreSQL URL is required for realtime.");
+  }
+
+  if (!pool) {
+    const connection = new URL(env.REALTIME_DATABASE_URL);
+    if (connection.port === "6543") {
+      throw new Error("Realtime PostgreSQL requires a direct or session-pooled connection.");
+    }
+    const ca = env.REALTIME_DATABASE_CA?.replace(/\\n/g, "\n");
+    if (ca) {
+      connection.searchParams.delete("sslmode");
+      connection.searchParams.delete("sslrootcert");
+    }
+    pool = new Pool({
+      connectionString: connection.toString(),
+      ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
+      max: 4,
+      connectionTimeoutMillis: 8000,
+      idleTimeoutMillis: 30000,
+    });
+    pool.on("error", () => console.error("Realtime PostgreSQL connection error."));
+  }
+  return pool;
+};
+
+export const ensureRealtimePostgresReady = async () => {
+  await getRealtimePostgres().query("SELECT 1");
+};

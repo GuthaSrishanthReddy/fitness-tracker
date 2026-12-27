@@ -27,7 +27,6 @@ const localDateTime = (date: Date) =>
 
 const formatCallTime = (call: ScheduledCall) =>
   new Intl.DateTimeFormat(undefined, {
-    timeZone: call.timeZone,
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(call.startsAt));

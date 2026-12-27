@@ -26,12 +26,14 @@ export const socketService = {
     const uid = auth.currentUser?.uid;
     let forceRefresh = false;
 
-    const apiBaseUrl =
-      import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "/api";
     const backendUrl = new URL(apiBaseUrl, window.location.origin).origin;
+    const useVercelSocketRoute = import.meta.env.PROD;
 
     const client: Socket = io(backendUrl, {
       autoConnect: false,
+      path: useVercelSocketRoute ? "/api/socket/socket.io" : "/socket.io",
+      transports: useVercelSocketRoute ? ["websocket"] : ["websocket", "polling"],
       auth: async (send) => {
         const user = auth.currentUser;
         if (!user || user.uid !== uid) return client.disconnect();
@@ -46,8 +48,9 @@ export const socketService = {
       },
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: 5,
+      reconnectionDelayMax: 30_000,
+      randomizationFactor: 0.5,
+      reconnectionAttempts: Infinity,
     });
 
     socket = client;

@@ -46,6 +46,13 @@ Other scripts:
 VITE_API_BASE_URL=http://localhost:5000/api
 ```
 
+When the API and frontend are deployed on the same Vercel project, use
+`/api` (or the deployed frontend origin plus `/api`). Socket.IO connects to
+the Vercel WebSocket function at `/api/socket/socket.io`; local development
+continues to use the backend's `/socket.io` endpoint. See the
+[Vercel deployment guide](../backend/README.md#deploying-the-api-and-socketio-on-vercel)
+for PostgreSQL realtime and server environment settings.
+
 ## Key Features
 
 - Google sign-in, email and password registration, email verification and password reset

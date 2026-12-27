@@ -1,7 +1,7 @@
 import { Response, NextFunction } from "express";
 import { messageService } from "../services/message.service";
 import { AuthRequest } from "../types/auth.types";
-import { getIO } from "../config/socket";
+import { publishConversationMessage } from "../services/realtimePublisher.service";
 
 /**
  * Get all messages in a conversation
@@ -50,7 +50,7 @@ export const sendMessage = async (
     );
 
     try {
-      getIO().to(conversationId).emit("message_received", {
+      await publishConversationMessage(conversationId, {
         id: message.id,
         conversationId: message.conversationId,
         senderId: message.senderId,
@@ -58,8 +58,8 @@ export const sendMessage = async (
         content: message.content,
         createdAt: message.createdAt,
       });
-    } catch {
-      // Socket.IO may be unavailable in isolated API/test usage.
+    } catch (error) {
+      console.error("Message was saved but could not be broadcast to chat clients:", error);
     }
 
     res.status(201).json(message);

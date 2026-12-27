@@ -1,21 +1,52 @@
 import { Server as HTTPServer } from "http";
-import { Server as SocketIOServer, Socket } from "socket.io";
+import { Server as SocketIOServer } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { createAdapter as createPostgresAdapter } from "@socket.io/postgres-adapter";
+import { corsConfig, isAllowedOrigin } from "./cors";
 import { env } from "./env";
+import {
+  ensureRealtimeRedisReady,
+  getRealtimeRedisPublisher,
+  getRealtimeRedisSubscriber,
+} from "./realtimeRedis";
+import { ensureRealtimePostgresReady, getRealtimePostgres, useRealtimePostgres } from "./realtimePostgres";
 
 let io: SocketIOServer | undefined;
 
-export const initializeSocket = (server: HTTPServer): SocketIOServer => {
+export const initializeSocket = (
+  server: HTTPServer,
+  options: { path?: string } = {}
+): SocketIOServer => {
   io = new SocketIOServer(server, {
-    cors: {
-      origin: env.FRONTEND_URL || "http://localhost:5173",
-      methods: ["GET", "POST"],
-      credentials: true,
-    },
+    path: options.path ?? "/socket.io",
+    cors: corsConfig,
     transports: ["websocket", "polling"],
+    allowRequest: (request, callback) => {
+      callback(null, isSocketOriginAllowed(request.headers.origin));
+    },
   });
+
+  if (env.REDIS_URL) {
+    io.adapter(createAdapter(
+      getRealtimeRedisPublisher(),
+      getRealtimeRedisSubscriber()
+    ));
+  } else if (useRealtimePostgres()) {
+    io.adapter(createPostgresAdapter(getRealtimePostgres(), {
+      errorHandler: () => console.error("Realtime PostgreSQL adapter error."),
+    }));
+  }
 
   return io;
 };
+
+export const ensureSocketInfrastructure = async (): Promise<void> => {
+  if (env.REDIS_URL) await ensureRealtimeRedisReady(true);
+  else if (useRealtimePostgres()) await ensureRealtimePostgresReady();
+};
+
+export const isSocketOriginAllowed = (origin: string | undefined): boolean =>
+  !origin || isAllowedOrigin(origin);
 
 export const getIO = (): SocketIOServer => {
   if (!io) {

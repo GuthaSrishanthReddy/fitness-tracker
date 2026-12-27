@@ -26,6 +26,12 @@ in `src/config/env.ts`. Vite reads the same directory.
 - For call scheduling, configure `GOOGLE_CALENDAR_CLIENT_ID`,
   `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` and
   optionally `GOOGLE_CALENDAR_ID=primary`.
+- On Vercel, Socket.IO uses PostgreSQL for cross-instance messages. Set
+  `DIRECT_URL` to a direct or session-pooled PostgreSQL connection that
+  supports LISTEN/NOTIFY. A separate `REALTIME_DATABASE_URL` can override it.
+  If the database uses a private CA, provide `REALTIME_DATABASE_CA` as a PEM
+  certificate with line breaks encoded as `\n`. Local development uses the
+  in-memory adapter unless `REALTIME_DATABASE_URL` is set.
 
 ## Firebase Authentication
 
@@ -40,9 +46,12 @@ in `src/config/env.ts`. Vite reads the same directory.
    the same value as `VITE_FIREBASE_PROJECT_ID`.
 3. In Firebase Console, open **Project settings → Service accounts → Generate
    new private key**. Store the downloaded JSON file outside the repository.
-   Set `GOOGLE_APPLICATION_CREDENTIALS` to its absolute path. Keep private
-   credentials out of all `VITE_*` variables. Firebase Admin needs access to
-   read Firebase Auth users and, for optional provisioning, create users.
+   Locally, set `GOOGLE_APPLICATION_CREDENTIALS` to its absolute path. On
+   Vercel, set `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` from the
+   service-account JSON instead; encode private-key line breaks as `\n`.
+   Keep private credentials out of all `VITE_*` variables. Firebase Admin
+   needs access to read Firebase Auth users and, for optional provisioning,
+   create users.
 4. Apply the [database migrations](#setup) and restart both servers.
 
 ### Authentication API
@@ -139,6 +148,48 @@ before the event and link are saved.
 
 Until the Calendar OAuth settings are present, call scheduling returns a
 configuration error; chat and the rest of the API remain available.
+
+## Deploying the API and Socket.IO on Vercel
+
+Vercel Functions support Socket.IO over WebSockets when the Socket.IO endpoint
+exports its HTTP server. This project serves REST under `/api/*` and the
+WebSocket transport under `/api/socket/socket.io`. The client uses WebSocket
+transport only on Vercel and reconnects after function restarts. Vercel Hobby
+limits a function invocation to 300 seconds, so a live connection will be
+interrupted and re-established periodically.
+
+Vercel can route a connection to a different function instance after a
+reconnect. PostgreSQL stores the message history and distributes chat, typing,
+and presence events between instances using LISTEN/NOTIFY. Run migrations before
+starting the deployment to create the Socket.IO attachment table. Use a direct
+or session-pooled connection for `DIRECT_URL` or `REALTIME_DATABASE_URL`.
+Transaction poolers do not support persistent LISTEN subscriptions. Set
+`REALTIME_DATABASE_CA` when the database requires a custom trusted CA.
+`REDIS_URL` remains an optional alternative when Redis is available.
+
+Configure the Vercel project with the repository root as its root directory and
+the checked-in `vercel.json` build/install settings. Set these server-side
+environment variables in each environment that should run the API:
+
+- `DATABASE_URL`, `DIRECT_URL`, `FIREBASE_PROJECT_ID`,
+  `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`,
+  `GOOGLE_API_KEY` and `SPOONACULAR_API_KEY`
+- `FRONTEND_URL` to the exact deployed frontend origin, for example
+  `https://strengthly.example`; use `CORS_ORIGINS` for additional exact
+  comma-separated origins such as trusted Preview domains
+- The `GOOGLE_CALENDAR_*` variables when call scheduling is enabled
+
+Set the public `VITE_FIREBASE_*` values and, if needed,
+`VITE_API_BASE_URL=https://<frontend-domain>/api` for the frontend build.
+Vercel's deployment URL is also allowed automatically. Never set service
+account or database credentials as `VITE_*` variables. For Firebase Preview
+sign-in, add the Preview hostname to Firebase Authentication's authorized
+domains.
+
+Before promoting to Production, deploy a Preview and verify the health route,
+Firebase sign-in, an authenticated WebSocket handshake, messages between two
+profiles, reconnect/message-history recovery and presence. Monitor Function
+invocation duration and PostgreSQL connection usage; Hobby connections are not permanent.
 
 ## Setup
 

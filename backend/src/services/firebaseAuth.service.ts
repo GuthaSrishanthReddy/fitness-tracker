@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from "firebase-admin/app";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { DecodedIdToken, getAuth } from "firebase-admin/auth";
 
 import { env } from "../config/env";
@@ -21,9 +21,27 @@ export const getFirebaseAuth = () => {
   if (!env.FIREBASE_PROJECT_ID) throw unavailable("Missing FIREBASE_PROJECT_ID");
 
   try {
+    if (Boolean(env.FIREBASE_CLIENT_EMAIL) !== Boolean(env.FIREBASE_PRIVATE_KEY)) {
+      throw unavailable("FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY must be set together");
+    }
+
+    const credential =
+      env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY
+        ? cert({
+            projectId: env.FIREBASE_PROJECT_ID,
+            clientEmail: env.FIREBASE_CLIENT_EMAIL,
+            privateKey: env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n"),
+          })
+        : undefined;
     const app =
       getApps().find((candidate) => candidate.name === APP_NAME) ??
-      initializeApp({ projectId: env.FIREBASE_PROJECT_ID }, APP_NAME);
+      initializeApp(
+        {
+          projectId: env.FIREBASE_PROJECT_ID,
+          ...(credential ? { credential } : {}),
+        },
+        APP_NAME
+      );
 
     return getAuth(app);
   } catch {

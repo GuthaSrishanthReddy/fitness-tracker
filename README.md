@@ -65,3 +65,4 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 - [Frontend guide](frontend/README.md)
 - [Backend guide](backend/README.md)
+- [Deploy the API and Socket.IO on Vercel](backend/README.md#deploying-the-api-and-socketio-on-vercel)

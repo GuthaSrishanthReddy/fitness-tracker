@@ -1,6 +1,5 @@
 import { Socket } from "socket.io";
-import { getIO } from "./socket";
-import { socketUsers } from "../utils/socketUsers";
+import { ensureSocketInfrastructure, getIO, isSocketOriginAllowed } from "./socket";
 import { prisma } from "./db";
 import { authenticateRequest } from "../services/auth.service";
 import { messageService } from "../services/message.service";
@@ -18,10 +17,32 @@ type RealtimeMessage = {
   createdAt: Date;
 };
 
+const profileRoom = (userId: string) => `profile:${userId}`;
+
+const isUserOnline = async (userId: string): Promise<boolean> =>
+  (await getIO().in(profileRoom(userId)).fetchSockets()).length > 0;
+
 export const setupSocketEvents = () => {
   const io = getIO();
 
   io.use(async (socket: Socket, next) => {
+    const origin = socket.handshake.headers.origin;
+    if (!isSocketOriginAllowed(origin)) {
+      next(new Error("Origin not allowed"));
+      return;
+    }
+
+    try {
+      await ensureSocketInfrastructure();
+    } catch (error) {
+      console.error(
+        "Socket.IO shared infrastructure unavailable:",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+      next(new Error("Realtime service is temporarily unavailable."));
+      return;
+    }
+
     try {
       const { token, profileId } = socket.handshake.auth;
       if (typeof token !== "string" || !token || typeof profileId !== "string" || !profileId) {
@@ -48,14 +69,30 @@ export const setupSocketEvents = () => {
     const expiryTimer = setTimeout(() => socket.disconnect(), socket.data.expiresAt - Date.now());
     console.log(`User connected: ${userId} with socket: ${socket.id}`);
 
-    socketUsers.addUser(userId, socket.id);
+    socket.join(profileRoom(userId));
     void prisma.conversation.findMany({
       where: { participants: { some: { id: userId } } },
-      select: { id: true },
-    }).then((conversations) => {
+      select: {
+        id: true,
+        participants: { select: { id: true } },
+      },
+    }).then(async (conversations) => {
       for (const conversation of conversations) {
         presenceConversations.add(conversation.id);
         if (socket.connected) {
+          const onlineUserIds = (await Promise.all(
+            conversation.participants
+              .filter((participant) => participant.id !== userId)
+              .map(async (participant) =>
+                await isUserOnline(participant.id) ? participant.id : null
+              )
+          )).filter((participantId): participantId is string => participantId !== null);
+
+          io.to(conversation.id).emit("conversation_presence", {
+            conversationId: conversation.id,
+            participantIds: conversation.participants.map((participant) => participant.id),
+            onlineUserIds,
+          });
           io.to(conversation.id).emit("user_online", {
             userId,
             conversationId: conversation.id,
@@ -63,7 +100,7 @@ export const setupSocketEvents = () => {
           });
         }
       }
-      if (!socket.connected && !socketUsers.isUserOnline(userId)) {
+      if (!socket.connected && !(await isUserOnline(userId))) {
         for (const conversationId of presenceConversations) {
           io.to(conversationId).emit("user_offline", {
             userId,
@@ -107,15 +144,20 @@ export const setupSocketEvents = () => {
 
         socket.join(conversationId);
         joinedConversations.add(conversationId);
+        socket.emit("conversation_joined", { conversationId });
         const onlineUserIds = conversation.participants
-          .map((participant) => participant.id)
-          .filter((participantId) =>
-            participantId !== userId && socketUsers.isUserOnline(participantId)
-          );
+          .filter((participant) => participant.id !== userId);
+        const onlineParticipants = await Promise.all(
+          onlineUserIds.map(async (participant) =>
+            await isUserOnline(participant.id) ? participant.id : null
+          )
+        );
         socket.emit("conversation_presence", {
           conversationId,
           participantIds: conversation.participants.map((participant) => participant.id),
-          onlineUserIds,
+          onlineUserIds: onlineParticipants.filter(
+            (participantId): participantId is string => participantId !== null
+          ),
         });
 
         socket.to(conversationId).emit("user_joined", {
@@ -243,17 +285,20 @@ export const setupSocketEvents = () => {
 
     socket.on("disconnect", () => {
       clearTimeout(expiryTimer);
-      socketUsers.removeUser(userId, socket.id);
       console.log(`User disconnected: ${userId}`);
-      if (!socketUsers.isUserOnline(userId)) {
-        for (const conversationId of presenceConversations) {
-          io.to(conversationId).emit("user_offline", {
-            userId,
-            conversationId,
-            timestamp: new Date(),
-          });
+      void isUserOnline(userId).then((online) => {
+        if (!online) {
+          for (const conversationId of presenceConversations) {
+            io.to(conversationId).emit("user_offline", {
+              userId,
+              conversationId,
+              timestamp: new Date(),
+            });
+          }
         }
-      }
+      }).catch((error) => {
+        console.error("Failed to check Socket.IO presence after disconnect:", error);
+      });
     });
 
     // ==================== Error Handler ====================
