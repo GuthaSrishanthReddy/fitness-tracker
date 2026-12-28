@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchProgress, submitProgress } from "../../services/progress.service";
 import type { ProgressInput, ProgressRecord } from "../../types/progress.types";
 import "./ProgressUpdateForm.css";
@@ -53,6 +54,7 @@ export default function ProgressUpdateForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [savedThisSession, setSavedThisSession] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -83,6 +85,7 @@ export default function ProgressUpdateForm({
   }, [lastUpdated]);
 
   const canUpdateToday = useMemo(() => {
+    if (savedThisSession) return false;
     if (!lastUpdated) return true;
     const last = new Date(lastUpdated.createdAt);
     const now = new Date();
@@ -91,10 +94,9 @@ export default function ProgressUpdateForm({
       last.getMonth() !== now.getMonth() ||
       last.getDate() !== now.getDate()
     );
-  }, [lastUpdated]);
+  }, [lastUpdated, savedThisSession]);
 
-  const showWeeklyBanner =
-    daysSinceLastUpdate === null || daysSinceLastUpdate >= 7;
+  const showWeeklyBanner = daysSinceLastUpdate !== null && daysSinceLastUpdate >= 7;
 
   const handleChange = (name: keyof FormState, value: string) => {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -129,10 +131,15 @@ export default function ProgressUpdateForm({
       };
 
       await submitProgress(payload);
+      setSavedThisSession(true);
       setSuccess("Progress updated successfully.");
       setForm({ ...emptyFormState });
-      const refreshed = await fetchProgress();
-      setProgressHistory(refreshed);
+      try {
+        const refreshed = await fetchProgress();
+        setProgressHistory(refreshed);
+      } catch {
+        // The check-in has been saved; the progress page can reload the history.
+      }
     } catch (err: any) {
       setError(err?.message || "Failed to update progress.");
     } finally {
@@ -158,7 +165,7 @@ export default function ProgressUpdateForm({
         </p>
       )}
       {error && <p className="progress-update__error">{error}</p>}
-      {success && <p className="progress-update__success">{success}</p>}
+      {success && <p className="progress-update__success" role="status">{success} <Link to="/user/progress">View your progress</Link></p>}
 
       <form className="progress-update__form" onSubmit={handleSubmit}>
         <div className="progress-update__grid">

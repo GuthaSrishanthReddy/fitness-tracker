@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchProgressInsights } from "../../services/progress.service";
 import type { InsightResponse } from "../../types/progress.types";
 import ProgressInsights from "../../components/progress/ProgressInsights";
-import ProgressUpdateForm from "../../components/progress/ProgressUpdateForm";
+import ProgressCharts from "../../components/progress/ProgressCharts";
 import "./MyProgress.css";
 
 const MyProgress = () => {
@@ -26,16 +27,23 @@ const MyProgress = () => {
   return (
     <div className="my-progress">
       <div className="my-progress__header">
-        <h2>My Progress</h2>
-        <button className="my-progress__analyze-btn" onClick={handleAnalyze} disabled={loading}>
-          {loading ? "Analyzing..." : "Analyze My Progress"}
-        </button>
+        <div>
+          <p className="my-progress__eyebrow">Your journey</p>
+          <h2>My Progress</h2>
+          <p className="my-progress__intro">Explore your trends and keep track of each check-in.</p>
+        </div>
+        <div className="my-progress__actions">
+          <button className="my-progress__analyze-btn" onClick={handleAnalyze} disabled={loading}>
+            {loading ? "Analyzing..." : "Analyze My Progress"}
+          </button>
+          <Link className="my-progress__update-btn" to="/user/progress/update">Add check-in</Link>
+        </div>
       </div>
 
       {error && <p className="my-progress__error">{error}</p>}
       {insights && <ProgressInsights data={insights} />}
 
-      <ProgressUpdateForm />
+      <ProgressCharts />
     </div>
   );
 };

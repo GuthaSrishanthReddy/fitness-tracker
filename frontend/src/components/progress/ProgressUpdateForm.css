@@ -94,6 +94,11 @@
   font-size: 0.9rem;
 }
 
+.progress-update__success a {
+  color: inherit;
+  font-weight: 700;
+}
+
 .progress-update__btn {
   align-self: flex-start;
   padding: 0.8rem 1.5rem;
