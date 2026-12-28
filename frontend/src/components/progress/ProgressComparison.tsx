@@ -1,49 +1,61 @@
 import { useMemo, useState } from "react";
 import type { ProgressRecord } from "../../types/progress.types";
 import { isInProgressPeriod, type ProgressPeriod } from "./progressPeriod";
+import { metrics, comparisonVisual, type Metric, type MetricKey } from "./progressComparisonConfig";
 import "./ProgressComparison.css";
 
-const metrics = [
-  { key: "weight", label: "Weight", unit: "kg" },
-  { key: "waistCircumference", label: "Waist", unit: "cm" },
-  { key: "bodyFat", label: "Body fat", unit: "%" },
-  { key: "muscleMass", label: "Muscle mass", unit: "kg" },
-  { key: "restingHeartRate", label: "Resting heart rate", unit: "bpm" },
-  { key: "sleepHours", label: "Sleep", unit: "hours" },
-  { key: "proteinIntake", label: "Protein intake", unit: "g" },
-  { key: "cardioMinutes", label: "Cardio", unit: "min" },
-  { key: "stressLevel", label: "Stress level", unit: "/ 5" },
-  { key: "workoutFrequency", label: "Workout frequency", unit: "per week" },
-  { key: "workoutDuration", label: "Workout duration", unit: "min" },
-] as const;
-
-type MetricKey = typeof metrics[number]["key"];
 type Point = { id: string; date: Date; x: number; y: number };
 
-const format = (value: number) => value.toLocaleString(undefined, { maximumSignificantDigits: 15 });
-const isDiscrete = (key: MetricKey) => key === "stressLevel" || key === "workoutFrequency";
+const format = (value: number) => value.toLocaleString(undefined, { maximumSignificantDigits: 6 });
+const dateLabel = (date: Date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const isOrdinal = (key: MetricKey) => key === "stressLevel" || key === "workoutFrequency";
 
-type Bin = { label: string; matches: (value: number) => boolean };
-const makeBins = (values: number[], discrete: boolean): Bin[] => {
-  const unique = [...new Set(values)].sort((a, b) => a - b);
-  if (discrete || unique.length <= 6) {
-    return unique.map((value) => ({ label: format(value), matches: (candidate) => candidate === value }));
-  }
-  const min = unique[0];
-  const max = unique[unique.length - 1];
-  const size = (max - min) / 5;
-  const rawEdges = Array.from({ length: 6 }, (_, index) => index === 5 ? max : min + index * size);
-  const roundedEdges = rawEdges.map((edge, index) => index === 0 || index === 5 ? edge : Number(edge.toPrecision(8)));
-  const edges = roundedEdges.every((edge, index) => index === 0 || edge > roundedEdges[index - 1])
-    ? roundedEdges : rawEdges;
-  return Array.from({ length: 5 }, (_, index) => {
-    const start = edges[index];
-    const end = edges[index + 1];
-    return {
-      label: `[${format(start)}, ${format(end)}${index === 4 ? "]" : ")"}`,
-      matches: (value: number) => value >= start && (index === 4 ? value <= end : value < end),
-    };
-  });
+type PlotBounds = { min: number; max: number };
+const makeBounds = (values: number[]): PlotBounds => {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const padding = max === min ? Math.max(Math.abs(max) * 0.05, 1) : (max - min) * 0.12;
+  return { min: min - padding, max: max + padding };
+};
+
+type TrendPlotProps = {
+  points: Point[];
+  first: Metric;
+  second?: Metric;
+  axis: "x" | "y";
+  bounds: PlotBounds;
+};
+
+const TrendPlot = ({ points, first, second, axis, bounds }: TrendPlotProps) => {
+  const start = points[0].date.getTime();
+  const end = points[points.length - 1].date.getTime();
+  const xAt = (time: number) => end === start ? 360 : 72 + ((time - start) / (end - start)) * 576;
+  const yAt = (value: number) => 150 - ((value - bounds.min) / (bounds.max - bounds.min)) * 110;
+  const path = (key: "x" | "y") => points.map((point) => `${xAt(point.date.getTime())},${yAt(point[key])}`).join(" ");
+  const series = (key: "x" | "y") => points.length === 1
+    ? <line x1="352" x2="368" y1={yAt(points[0][key])} y2={yAt(points[0][key])} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />
+    : <polyline points={path(key)} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />;
+  return (
+    <div className="progress-comparison__trend-card">
+      <div className="progress-comparison__trend-label">
+        <span className={`progress-comparison__legend-mark progress-comparison__legend-mark--${axis}`} aria-hidden="true" />
+        <strong>{first.label}</strong><span>{first.unit}</span>
+        {second && <><span className="progress-comparison__legend-mark progress-comparison__legend-mark--y" aria-hidden="true" /><strong>{second.label}</strong><span>{second.unit}</span></>}
+      </div>
+      <div className="progress-comparison__plot-scroll">
+        <svg className="progress-comparison__trend-svg" viewBox="0 0 720 192" role="img" aria-label={`${first.label}${second ? ` and ${second.label}` : ""} over time. Vertical scale in ${first.unit}; exact paired values are in the table below.`}>
+          {[bounds.max, (bounds.max + bounds.min) / 2, bounds.min].map((value, index) => {
+            const y = 40 + index * 55;
+            return <g key={index}><line x1="72" x2="648" y1={y} y2={y} className="progress-comparison__grid" /><text x="62" y={y + 4} textAnchor="end" className="progress-comparison__axis">{format(value)}</text></g>;
+          })}
+          {series(axis)}
+          {second && series("y")}
+          <text x={start === end ? "360" : "72"} y="177" textAnchor={start === end ? "middle" : "start"} className="progress-comparison__axis">{dateLabel(points[0].date)}</text>
+          {start !== end && <text x="648" y="177" textAnchor="end" className="progress-comparison__axis">{dateLabel(points[points.length - 1].date)}</text>}
+        </svg>
+      </div>
+    </div>
+  );
 };
 
 interface Props {
@@ -59,6 +71,7 @@ const ProgressComparison = ({ period, history, loading, error, onRetry }: Props)
   const [yKey, setYKey] = useState<MetricKey>("restingHeartRate");
   const xMetric = metrics.find((metric) => metric.key === xKey)!;
   const yMetric = metrics.find((metric) => metric.key === yKey)!;
+  const visual = comparisonVisual(xKey, yKey);
   const points = useMemo<Point[]>(() => history.flatMap((record) => {
     const x = record[xKey];
     const y = record[yKey];
@@ -69,129 +82,110 @@ const ProgressComparison = ({ period, history, loading, error, onRetry }: Props)
       : [];
   }).sort((a, b) => a.date.getTime() - b.date.getTime()), [history, xKey, yKey, period]);
 
-  const chart = useMemo(() => {
-    if (points.length <= 1) return null;
-    const xDiscrete = isDiscrete(xKey);
-    const yDiscrete = isDiscrete(yKey);
-    if (xDiscrete !== yDiscrete) {
-      const groupAxis = xDiscrete ? "x" : "y";
-      const valueAxis = xDiscrete ? "y" : "x";
-      const groups = [...new Set(points.map((point) => point[groupAxis]))].sort((a, b) => a - b)
-        .map((value) => {
-          const group = points.filter((point) => point[groupAxis] === value);
-          return { value, count: group.length, mean: group.reduce((sum, point) => sum + point[valueAxis], 0) / group.length };
-        });
-      const min = Math.min(0, ...groups.map((group) => group.mean));
-      const max = Math.max(0, ...groups.map((group) => group.mean));
-      return { type: "bars" as const, groupAxis, groups, min, max };
-    }
-    const xBins = makeBins(points.map((point) => point.x), xDiscrete);
-    const yBins = makeBins(points.map((point) => point.y), yDiscrete).reverse();
-    const cells = yBins.map((y) => xBins.map((x) => points.filter((point) => x.matches(point.x) && y.matches(point.y)).length));
-    return { type: "heatmap" as const, xBins, yBins, cells, max: Math.max(...cells.flat()) };
-  }, [points, xKey, yKey]);
+  const groups = useMemo(() => {
+    if (visual !== "grouped-averages") return [];
+    const groupAxis = isOrdinal(xKey) ? "x" : "y";
+    const valueAxis = groupAxis === "x" ? "y" : "x";
+    return [...new Set(points.map((point) => point[groupAxis]))].sort((a, b) => a - b).map((value) => {
+      const matching = points.filter((point) => point[groupAxis] === value);
+      return { value, count: matching.length, mean: matching.reduce((sum, point) => sum + point[valueAxis], 0) / matching.length };
+    });
+  }, [points, visual, xKey]);
+
+  const xValues = useMemo(() => [...new Set(points.map((point) => point.x))].sort((a, b) => a - b), [points]);
+  const yValues = useMemo(() => [...new Set(points.map((point) => point.y))].sort((a, b) => b - a), [points]);
+  const maxGroup = Math.max(0, ...groups.map((group) => group.mean));
+  const minGroup = Math.min(0, ...groups.map((group) => group.mean));
+  const groupRange = maxGroup - minGroup || 1;
+  const groupZero = ((0 - minGroup) / groupRange) * 100;
+  const groupMetric = isOrdinal(xKey) ? xMetric : yMetric;
+  const averageMetric = isOrdinal(xKey) ? yMetric : xMetric;
+  const maxCount = visual === "frequency-matrix"
+    ? Math.max(1, ...xValues.flatMap((x) => yValues.map((y) => points.filter((point) => point.x === x && point.y === y).length)))
+    : 1;
 
   return (
     <section className="progress-comparison" aria-labelledby="progress-comparison-title">
       <p className="progress-comparison__eyebrow">Explore your check-ins</p>
       <h3 id="progress-comparison-title">Compare two measurements</h3>
-      <p className="progress-comparison__intro">See how two values appear together in the same check-in.</p>
+      <p className="progress-comparison__intro">Choose two measurements to explore values recorded in the same check-ins.</p>
 
       <div className="progress-comparison__controls">
-        <label>
-          <span>X measurement</span>
-          <select value={xKey} onChange={(event) => {
-            const next = event.target.value as MetricKey;
-            if (next === yKey) setYKey(xKey);
-            setXKey(next);
-          }}>
-            {metrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label} ({metric.unit})</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Y measurement</span>
-          <select value={yKey} onChange={(event) => {
-            const next = event.target.value as MetricKey;
-            if (next === xKey) setXKey(yKey);
-            setYKey(next);
-          }}>
-            {metrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label} ({metric.unit})</option>)}
-          </select>
-        </label>
+        <label><span>X measurement</span><select value={xKey} onChange={(event) => {
+          const next = event.target.value as MetricKey;
+          if (next === yKey) setYKey(xKey);
+          setXKey(next);
+        }}>{metrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label} ({metric.unit})</option>)}</select></label>
+        <label><span>Y measurement</span><select value={yKey} onChange={(event) => {
+          const next = event.target.value as MetricKey;
+          if (next === xKey) setXKey(yKey);
+          setYKey(next);
+        }}>{metrics.map((metric) => <option key={metric.key} value={metric.key}>{metric.label} ({metric.unit})</option>)}</select></label>
       </div>
 
       {loading ? <p className="progress-comparison__state" role="status">Loading check-ins…</p> : error ? (
-        <div className="progress-comparison__state" role="alert">
-          <p>{error}</p>
-          <button type="button" onClick={onRetry}>Try again</button>
-        </div>
+        <div className="progress-comparison__state" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Try again</button></div>
       ) : points.length === 0 ? (
         <p className="progress-comparison__state">No check-ins in this period have both {xMetric.label.toLowerCase()} and {yMetric.label.toLowerCase()}. Choose another period or add a check-in with both values.</p>
       ) : (
         <>
-          <p className="progress-comparison__count">{points.length} paired check-in{points.length === 1 ? "" : "s"}</p>
-          {points.length === 1 ? (
-            <div className="progress-comparison__single">
-              <p>One paired check-in on {points[0].date.toLocaleDateString()}</p>
-              <strong>{xMetric.label}: {format(points[0].x)} {xMetric.unit}</strong>
-              <strong>{yMetric.label}: {format(points[0].y)} {yMetric.unit}</strong>
-              <span>Add more check-ins to see a comparison.</span>
-            </div>
-          ) : chart?.type === "bars" ? (() => {
-            const groupMetric = chart.groupAxis === "x" ? xMetric : yMetric;
-            const valueMetric = chart.groupAxis === "x" ? yMetric : xMetric;
-            const range = chart.max - chart.min || 1;
-            const zero = ((0 - chart.min) / range) * 100;
-            return (
-              <div className="progress-comparison__bars">
-                <p>Average {valueMetric.label.toLowerCase()} ({valueMetric.unit}), grouped by {groupMetric.label.toLowerCase()} ({groupMetric.unit})</p>
-                <div className="progress-comparison__bar-axis"><span>{format(chart.min)}</span><span>{format(chart.max)}</span></div>
-                {chart.groups.map((group) => {
-                  const end = ((group.mean - chart.min) / range) * 100;
-                  return (
-                    <div className="progress-comparison__bar-row" key={group.value}>
-                      <span className="progress-comparison__bar-label">{format(group.value)}</span>
-                      <div className="progress-comparison__bar-track" aria-hidden="true">
-                        <span className="progress-comparison__bar-zero" style={{ left: `${zero}%` }} />
-                        <span className="progress-comparison__bar-fill" style={{ left: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%` }} />
-                      </div>
-                      <span className="progress-comparison__bar-value">{format(Number(group.mean.toFixed(2)))} {valueMetric.unit} <small>({group.count} {group.count === 1 ? "check-in" : "check-ins"})</small></span>
-                    </div>
-                  );
-                })}
-                <p className="progress-comparison__note">Bars show the mean for each recorded {groupMetric.label.toLowerCase()} value; check-in counts show how many values contributed.</p>
+          <div className="progress-comparison__summary">
+            <div><span>Paired check-ins</span><strong>{points.length}</strong></div>
+            <div><span>Latest {xMetric.label.toLowerCase()}</span><strong>{format(points[points.length - 1].x)} <small>{xMetric.unit}</small></strong></div>
+            <div><span>Latest {yMetric.label.toLowerCase()}</span><strong>{format(points[points.length - 1].y)} <small>{yMetric.unit}</small></strong></div>
+          </div>
+          {(visual === "shared-trend" || visual === "aligned-trends") ? (
+            <div className="progress-comparison__trends">
+              <div className="progress-comparison__plot-heading">
+                <strong>{xMetric.label} and {yMetric.label} over time</strong>
+                <span>{visual === "shared-trend" ? `Both measurements use ${xMetric.unit}.` : "Each measurement uses its own vertical scale and unit."}</span>
               </div>
-            );
-          })() : chart?.type === "heatmap" ? (
-            <div className="progress-comparison__heatmap-wrap">
-              <p>Check-in frequency: {yMetric.label} ({yMetric.unit}) vs {xMetric.label} ({xMetric.unit})</p>
-              <div className="progress-comparison__heatmap-scroll">
-                <table className="progress-comparison__heatmap">
-                  <caption>Number of check-ins for each pair of values or ranges. Stronger color shows more check-ins.</caption>
-                  <thead><tr><th scope="col">{yMetric.label} ↓ / {xMetric.label} →</th>{chart.xBins.map((bin, i) => <th scope="col" key={i}>{bin.label}</th>)}</tr></thead>
-                  <tbody>{chart.yBins.map((bin, row) => (
-                    <tr key={row}><th scope="row">{bin.label}</th>{chart.cells[row].map((count, col) => (
-                      <td key={col} className={count ? "has-count" : ""} style={{ backgroundColor: count ? `rgba(0, 190, 205, ${0.13 + (count / chart.max) * 0.58})` : undefined }}>
-                        {count}
-                      </td>
-                    ))}</tr>
-                  ))}</tbody>
+              {visual === "shared-trend" ? (
+                <TrendPlot points={points} first={xMetric} second={yMetric} axis="x" bounds={makeBounds(points.flatMap((point) => [point.x, point.y]))} />
+              ) : (
+                <>
+                  <TrendPlot points={points} first={xMetric} axis="x" bounds={makeBounds(points.map((point) => point.x))} />
+                  <TrendPlot points={points} first={yMetric} axis="y" bounds={makeBounds(points.map((point) => point.y))} />
+                </>
+              )}
+              <p className="progress-comparison__note">Horizontal axis: check-in date. Values come from the same check-ins; the lines do not show a cause and effect relationship.</p>
+            </div>
+          ) : visual === "grouped-averages" ? (
+            <div className="progress-comparison__bars">
+              <div className="progress-comparison__plot-heading"><strong>Average {averageMetric.label.toLowerCase()} by {groupMetric.label.toLowerCase()}</strong><span>Each bar summarizes check-ins with the same {groupMetric.label.toLowerCase()}.</span></div>
+              <div className="progress-comparison__bar-axis"><span>{format(minGroup)} {averageMetric.unit}</span><span>{format(maxGroup)} {averageMetric.unit}</span></div>
+              {groups.map((group) => {
+                const end = ((group.mean - minGroup) / groupRange) * 100;
+                return <div className="progress-comparison__bar-row" key={group.value}>
+                  <span className="progress-comparison__bar-label">{format(group.value)} <small>{groupMetric.unit}</small></span>
+                  <div className="progress-comparison__bar-track" aria-hidden="true"><span className="progress-comparison__bar-zero" style={{ left: `${groupZero}%` }} /><span className="progress-comparison__bar-fill" style={{ left: `${Math.min(groupZero, end)}%`, width: `${Math.abs(end - groupZero)}%` }} /></div>
+                  <span className="progress-comparison__bar-value">{format(group.mean)} {averageMetric.unit}<small>{group.count} {group.count === 1 ? "check-in" : "check-ins"}</small></span>
+                </div>;
+              })}
+              <p className="progress-comparison__note">Bars show the mean; counts show how many check-ins contributed. Averages do not establish cause and effect.</p>
+            </div>
+          ) : (
+            <div className="progress-comparison__matrix-wrap">
+              <div className="progress-comparison__plot-heading"><strong>Check-ins by {xMetric.label.toLowerCase()} and {yMetric.label.toLowerCase()}</strong><span>Each cell counts check-ins with that pair of values.</span></div>
+              <div className="progress-comparison__table-wrap">
+                <table className="progress-comparison__matrix">
+                  <caption>Number of paired check-ins. Stronger color indicates more check-ins.</caption>
+                  <thead><tr><th scope="col">{yMetric.label} ({yMetric.unit}) ↓ / {xMetric.label} ({xMetric.unit}) →</th>{xValues.map((value) => <th scope="col" key={value}>{format(value)}</th>)}</tr></thead>
+                  <tbody>{yValues.map((y) => <tr key={y}><th scope="row">{format(y)}</th>{xValues.map((x) => {
+                    const count = points.filter((point) => point.x === x && point.y === y).length;
+                    return <td key={x} className={count ? "has-count" : ""} style={{ backgroundColor: count ? `rgba(0, 170, 190, ${0.13 + (count / maxCount) * 0.5})` : undefined }}>{count}</td>;
+                  })}</tr>)}</tbody>
                 </table>
               </div>
-              <p className="progress-comparison__note">Numbers are check-in counts. Ranges include the first value and exclude the last; the final range includes both endpoints.</p>
             </div>
-          ) : null}
-          <p className="progress-comparison__note">A pattern does not establish cause and effect. Unchanged values may have been carried forward from a previous entry.</p>
-          <details className="progress-comparison__details">
-            <summary>View paired check-ins</summary>
-            <div className="progress-comparison__table-wrap">
-              <table>
-                <caption>{yMetric.label} and {xMetric.label} from the same check-in</caption>
-                <thead><tr><th scope="col">Date and time</th><th scope="col">{xMetric.label} ({xMetric.unit})</th><th scope="col">{yMetric.label} ({yMetric.unit})</th></tr></thead>
-                <tbody>{[...points].reverse().map((point) => <tr key={point.id}><td>{point.date.toLocaleString()}</td><td>{point.x}</td><td>{point.y}</td></tr>)}</tbody>
-              </table>
-            </div>
-          </details>
+          )}
+          {points.length === 1 && <p className="progress-comparison__note">One paired check-in is shown. Add more to see how the measurements vary.</p>}
+          <p className="progress-comparison__note">Unchanged values may have been carried forward from a previous entry.</p>
+          <details className="progress-comparison__details"><summary>View paired check-ins</summary><div className="progress-comparison__table-wrap"><table>
+            <caption>{yMetric.label} and {xMetric.label} from the same check-in</caption>
+            <thead><tr><th scope="col">Date and time</th><th scope="col">{xMetric.label} ({xMetric.unit})</th><th scope="col">{yMetric.label} ({yMetric.unit})</th></tr></thead>
+            <tbody>{[...points].reverse().map((point) => <tr key={point.id}><td>{point.date.toLocaleString()}</td><td>{point.x}</td><td>{point.y}</td></tr>)}</tbody>
+          </table></div></details>
         </>
       )}
     </section>

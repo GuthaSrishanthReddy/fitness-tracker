@@ -1,43 +1,65 @@
 .progress-comparison h3 { margin: 0; font-size: 1.4rem; }
 .progress-comparison__eyebrow { margin: 0 0 0.35rem; color: var(--accent-cyan); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.progress-comparison__intro { margin: 0.4rem 0 0; color: var(--text-secondary); }
+.progress-comparison__intro { margin: 0.4rem 0 0; color: var(--text-secondary); line-height: 1.5; }
 .progress-comparison__controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 46rem; margin-top: 1.35rem; }
 .progress-comparison__controls label { display: flex; flex-direction: column; gap: 0.45rem; color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; }
 .progress-comparison__controls select { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.7rem; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; }
 .progress-comparison select:focus-visible, .progress-comparison button:focus-visible, .progress-comparison summary:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
-.progress-comparison__count { margin: 1.3rem 0 0; color: var(--text-secondary); font-size: 0.85rem; }
-.progress-comparison__single { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; padding: 1.1rem; border: 1px solid rgba(128, 128, 128, 0.22); border-radius: var(--radius-md); }
-.progress-comparison__single p, .progress-comparison__single span { margin: 0; color: var(--text-secondary); }
-.progress-comparison__bars, .progress-comparison__heatmap-wrap { margin-top: 1.2rem; }
-.progress-comparison__bars > p:first-child, .progress-comparison__heatmap-wrap > p:first-child { margin: 0 0 0.8rem; color: var(--text-primary); font-weight: 600; }
-.progress-comparison__bar-axis { display: flex; justify-content: space-between; margin: 0 13rem 0.4rem 4.5rem; color: var(--text-secondary); font-size: 0.75rem; }
-.progress-comparison__bar-row { display: grid; grid-template-columns: 3.8rem minmax(4rem, 1fr) minmax(12rem, auto); align-items: center; gap: 0.7rem; margin: 0.55rem 0; }
+.progress-comparison__summary { display: flex; flex-wrap: wrap; gap: 0.9rem 2.2rem; margin: 1.5rem 0 1.1rem; }
+.progress-comparison__summary div { display: flex; flex-direction: column; gap: 0.25rem; }
+.progress-comparison__summary span { color: var(--text-secondary); font-size: 0.78rem; }
+.progress-comparison__summary strong { color: var(--text-primary); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.progress-comparison__summary small { color: var(--text-secondary); font-size: 0.76rem; font-weight: 500; }
+.progress-comparison__single { display: flex; flex-direction: column; gap: 0.55rem; padding: 1.1rem; border: 1px solid rgba(128, 128, 128, 0.22); border-radius: var(--radius-md); }
+.progress-comparison__single span { color: var(--text-secondary); }
+.progress-comparison__plot-heading { display: flex; flex-direction: column; gap: 0.3rem; margin: 0 0 0.9rem; }
+.progress-comparison__plot-heading strong { color: var(--text-primary); font-size: 1rem; }
+.progress-comparison__plot-heading span { color: var(--text-secondary); font-size: 0.82rem; line-height: 1.45; }
+.progress-comparison__trends, .progress-comparison__bars, .progress-comparison__matrix-wrap { margin-top: 1.3rem; }
+.progress-comparison__trend-card { overflow: hidden; margin-top: 0.7rem; padding: 0.9rem 0.9rem 0.25rem; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: var(--radius-md); background: var(--bg-color); }
+.progress-comparison__trend-label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; color: var(--text-secondary); font-size: 0.8rem; }
+.progress-comparison__trend-label strong { color: var(--text-primary); }
+.progress-comparison__legend-mark { display: inline-block; width: 1.2rem; height: 0.2rem; margin-left: 0.15rem; border-radius: 999px; background: #00b6c6; }
+.progress-comparison__legend-mark--y { background: #b97cf4; }
+.progress-comparison__plot-scroll { overflow-x: auto; }
+.progress-comparison__trend-svg { display: block; width: 100%; max-height: 260px; }
+.progress-comparison__grid { stroke: currentColor; color: var(--text-secondary); opacity: 0.2; stroke-width: 1; }
+.progress-comparison__axis { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.progress-comparison__trend-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.progress-comparison__trend-line--x { stroke: #00b6c6; }
+.progress-comparison__trend-line--y { stroke: #b97cf4; stroke-dasharray: 8 4; }
+body.light .progress-comparison__legend-mark--x { background: #007d89; }
+body.light .progress-comparison__legend-mark--y { background: #7434a4; }
+body.light .progress-comparison__trend-line--x { stroke: #007d89; }
+body.light .progress-comparison__trend-line--y { stroke: #7434a4; }
+.progress-comparison__bar-axis { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0 10rem 0.4rem 5.8rem; color: var(--text-secondary); font-size: 0.72rem; }
+.progress-comparison__bar-row { display: grid; grid-template-columns: 5.1rem minmax(4rem, 1fr) minmax(9rem, auto); align-items: center; gap: 0.7rem; margin: 0.65rem 0; }
 .progress-comparison__bar-label { color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
+.progress-comparison__bar-label small { font-size: 0.7rem; }
 .progress-comparison__bar-track { position: relative; height: 1.4rem; overflow: hidden; border-radius: 0.35rem; background: rgba(128, 128, 128, 0.12); }
 .progress-comparison__bar-zero { position: absolute; top: 0; bottom: 0; z-index: 1; width: 1px; background: var(--text-secondary); }
-.progress-comparison__bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 0.35rem; background: linear-gradient(90deg, #00a7b8, #00d3d8); }
-.progress-comparison__bar-value { color: var(--text-primary); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-.progress-comparison__bar-value small { color: var(--text-secondary); }
-.progress-comparison__heatmap-scroll { max-width: 100%; overflow-x: auto; }
-.progress-comparison__heatmap { width: 100%; border-collapse: separate; border-spacing: 0.3rem; font-size: 0.8rem; text-align: center; }
-.progress-comparison__heatmap caption { padding-bottom: 0.6rem; color: var(--text-secondary); text-align: left; }
-.progress-comparison__heatmap th { min-width: 5rem; padding: 0.45rem; color: var(--text-secondary); font-weight: 600; }
-.progress-comparison__heatmap td { min-width: 5rem; padding: 0.9rem 0.5rem; border-radius: 0.35rem; background: rgba(128, 128, 128, 0.08); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.progress-comparison__heatmap td.has-count { color: var(--text-primary); font-weight: 700; }
+.progress-comparison__bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 0.35rem; background: linear-gradient(90deg, #008a9b, #00b9c4); }
+.progress-comparison__bar-value { color: var(--text-primary); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress-comparison__bar-value small { display: block; margin-top: 0.15rem; color: var(--text-secondary); font-weight: 400; }
 .progress-comparison__state, .progress-comparison__note { color: var(--text-secondary); line-height: 1.5; }
 .progress-comparison__state { margin: 1.5rem 0 0; }
 .progress-comparison__state button { margin-top: 0.6rem; color: var(--accent-cyan); text-decoration: underline; }
 .progress-comparison__note { margin: 0.7rem 0 0; font-size: 0.82rem; }
 .progress-comparison__details { margin-top: 1.1rem; color: var(--text-secondary); font-size: 0.88rem; }
 .progress-comparison__details summary { color: var(--text-primary); cursor: pointer; font-weight: 600; }
-.progress-comparison__table-wrap { max-height: 18rem; overflow: auto; margin-top: 0.8rem; }
+.progress-comparison__table-wrap { max-width: 100%; max-height: 20rem; overflow: auto; margin-top: 0.8rem; }
 .progress-comparison__details table { width: 100%; border-collapse: collapse; text-align: left; }
-.progress-comparison__details caption { text-align: left; margin-bottom: 0.5rem; }
+.progress-comparison__details caption, .progress-comparison__matrix caption { padding-bottom: 0.6rem; color: var(--text-secondary); text-align: left; }
 .progress-comparison__details th, .progress-comparison__details td { padding: 0.55rem; border-bottom: 1px solid rgba(128, 128, 128, 0.22); }
+.progress-comparison__matrix { width: 100%; border-collapse: separate; border-spacing: 0.3rem; font-size: 0.8rem; text-align: center; }
+.progress-comparison__matrix th { min-width: 4rem; padding: 0.45rem; color: var(--text-secondary); font-weight: 600; }
+.progress-comparison__matrix td { min-width: 4rem; padding: 0.8rem 0.5rem; border-radius: 0.35rem; background: rgba(128, 128, 128, 0.08); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.progress-comparison__matrix td.has-count { color: var(--text-primary); font-weight: 700; }
 
 @media (max-width: 600px) {
   .progress-comparison__controls { grid-template-columns: 1fr; }
-  .progress-comparison__bar-row { grid-template-columns: 3rem minmax(4rem, 1fr); }
+  .progress-comparison__trend-svg { min-width: 480px; }
+  .progress-comparison__bar-row { grid-template-columns: 4rem minmax(4rem, 1fr); }
   .progress-comparison__bar-value { grid-column: 2; }
-  .progress-comparison__bar-axis { margin-right: 0; margin-left: 3.7rem; }
+  .progress-comparison__bar-axis { margin-right: 0; margin-left: 4.7rem; }
 }
