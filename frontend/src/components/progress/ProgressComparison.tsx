@@ -24,17 +24,21 @@ type TrendPlotProps = {
   second?: Metric;
   axis: "x" | "y";
   bounds: PlotBounds;
+  secondBounds?: PlotBounds;
 };
 
-const TrendPlot = ({ points, first, second, axis, bounds }: TrendPlotProps) => {
+const TrendPlot = ({ points, first, second, axis, bounds, secondBounds }: TrendPlotProps) => {
   const start = points[0].date.getTime();
   const end = points[points.length - 1].date.getTime();
   const xAt = (time: number) => end === start ? 360 : 72 + ((time - start) / (end - start)) * 576;
-  const yAt = (value: number) => 150 - ((value - bounds.min) / (bounds.max - bounds.min)) * 110;
-  const path = (key: "x" | "y") => points.map((point) => `${xAt(point.date.getTime())},${yAt(point[key])}`).join(" ");
-  const series = (key: "x" | "y") => points.length === 1
-    ? <line x1="352" x2="368" y1={yAt(points[0][key])} y2={yAt(points[0][key])} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />
-    : <polyline points={path(key)} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />;
+  const yAt = (value: number, scale = bounds) => 150 - ((value - scale.min) / (scale.max - scale.min)) * 110;
+  const path = (key: "x" | "y", scale = bounds) => points.map((point) => `${xAt(point.date.getTime())},${yAt(point[key], scale)}`).join(" ");
+  const series = (key: "x" | "y") => {
+    const scale = key === "y" && secondBounds ? secondBounds : bounds;
+    return points.length === 1
+      ? <line x1="352" x2="368" y1={yAt(points[0][key], scale)} y2={yAt(points[0][key], scale)} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />
+      : <polyline points={path(key, scale)} className={`progress-comparison__trend-line progress-comparison__trend-line--${key}`} />;
+  };
   return (
     <div className="progress-comparison__trend-card">
       <div className="progress-comparison__trend-label">
@@ -43,10 +47,11 @@ const TrendPlot = ({ points, first, second, axis, bounds }: TrendPlotProps) => {
         {second && <><span className="progress-comparison__legend-mark progress-comparison__legend-mark--y" aria-hidden="true" /><strong>{second.label}</strong><span>{second.unit}</span></>}
       </div>
       <div className="progress-comparison__plot-scroll">
-        <svg className="progress-comparison__trend-svg" viewBox="0 0 720 192" role="img" aria-label={`${first.label}${second ? ` and ${second.label}` : ""} over time. Vertical scale in ${first.unit}; exact paired values are in the table below.`}>
+        <svg className="progress-comparison__trend-svg" viewBox="0 0 720 192" role="img" aria-label={`${first.label}${second ? ` and ${second.label}` : ""} over time. ${secondBounds ? `Left scale is ${first.unit}; right scale is ${second?.unit}.` : `Vertical scale in ${first.unit}.`} Exact paired values are in the table below.`}>
           {[bounds.max, (bounds.max + bounds.min) / 2, bounds.min].map((value, index) => {
             const y = 40 + index * 55;
-            return <g key={index}><line x1="72" x2="648" y1={y} y2={y} className="progress-comparison__grid" /><text x="62" y={y + 4} textAnchor="end" className="progress-comparison__axis">{format(value)}</text></g>;
+            const secondValue = secondBounds ? [secondBounds.max, (secondBounds.max + secondBounds.min) / 2, secondBounds.min][index] : undefined;
+            return <g key={index}><line x1="72" x2="648" y1={y} y2={y} className="progress-comparison__grid" /><text x="62" y={y + 4} textAnchor="end" className="progress-comparison__axis progress-comparison__axis--x">{format(value)}</text>{secondBounds && <text x="658" y={y + 4} textAnchor="start" className="progress-comparison__axis progress-comparison__axis--y">{format(secondValue!)}</text>}</g>;
           })}
           {series(axis)}
           {second && series("y")}
@@ -138,15 +143,19 @@ const ProgressComparison = ({ period, history, loading, error, onRetry }: Props)
             <div className="progress-comparison__trends">
               <div className="progress-comparison__plot-heading">
                 <strong>{xMetric.label} and {yMetric.label} over time</strong>
-                <span>{visual === "shared-trend" ? `Both measurements use ${xMetric.unit}.` : "Each measurement uses its own vertical scale and unit."}</span>
+                <span>{visual === "shared-trend" ? `Both measurements use ${xMetric.unit}.` : "Both lines share the same check-in dates; left and right scales preserve each unit."}</span>
               </div>
               {visual === "shared-trend" ? (
                 <TrendPlot points={points} first={xMetric} second={yMetric} axis="x" bounds={makeBounds(points.flatMap((point) => [point.x, point.y]))} />
               ) : (
-                <>
-                  <TrendPlot points={points} first={xMetric} axis="x" bounds={makeBounds(points.map((point) => point.x))} />
-                  <TrendPlot points={points} first={yMetric} axis="y" bounds={makeBounds(points.map((point) => point.y))} />
-                </>
+                <TrendPlot
+                  points={points}
+                  first={xMetric}
+                  second={yMetric}
+                  axis="x"
+                  bounds={makeBounds(points.map((point) => point.x))}
+                  secondBounds={makeBounds(points.map((point) => point.y))}
+                />
               )}
               <p className="progress-comparison__note">Horizontal axis: check-in date. Values come from the same check-ins; the lines do not show a cause and effect relationship.</p>
             </div>
