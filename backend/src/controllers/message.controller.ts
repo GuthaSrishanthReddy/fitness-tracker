@@ -96,6 +96,38 @@ export const getOrCreateTrainerConversation = async (
   }
 };
 
+export const startConversationWithMessage = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const { conversation, message } = await messageService.createMessageRequest(
+      req.user.id,
+      req.params.otherUserId,
+      req.body.content
+    );
+    if (message) {
+      try {
+        await publishConversationMessage(conversation.id, {
+          id: message.id,
+          conversationId: message.conversationId,
+          senderId: message.senderId,
+          senderName: message.sender.name,
+          content: message.content,
+          createdAt: message.createdAt,
+        });
+      } catch (error) {
+        console.error("Initial message was saved but could not be broadcast:", error);
+      }
+    }
+    res.status(201).json(conversation);
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Get all conversations for current user
  */
@@ -113,6 +145,37 @@ export const getUserConversations = async (
     const conversations = await messageService.getUserConversations(userId);
 
     res.json(conversations);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const searchPeople = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const query = typeof req.query.q === "string" ? req.query.q : "";
+    res.json(await messageService.searchPeople(req.user.id, query));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const respondToMessageRequest = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const action = req.body?.action;
+    if (action !== "ACCEPT" && action !== "DELETE") {
+      return res.status(400).json({ message: "Action must be ACCEPT or DELETE" });
+    }
+    res.json(await messageService.respondToMessageRequest(req.user.id, req.params.conversationId, action));
   } catch (error) {
     next(error);
   }

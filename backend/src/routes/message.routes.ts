@@ -5,6 +5,9 @@ import {
   sendMessage,
   getOrCreateTrainerConversation,
   getUserConversations,
+  respondToMessageRequest,
+  searchPeople,
+  startConversationWithMessage,
   deleteConversation,
 } from "../controllers/message.controller";
 
@@ -16,6 +19,18 @@ const router = Router();
 
 // Get all conversations for current user
 router.get("/conversations", authMiddleware, getUserConversations);
+router.get("/people", authMiddleware, searchPeople);
+router.post(
+  "/conversations/:otherUserId",
+  authMiddleware,
+  validate(messageSchema),
+  startConversationWithMessage
+);
+router.patch(
+  "/conversations/:conversationId/request",
+  authMiddleware,
+  respondToMessageRequest
+);
 
 // Get or create conversation with another user
 router.get("/conversations/:otherUserId", authMiddleware, getOrCreateTrainerConversation);

@@ -27,9 +27,6 @@ const badRequestError = (message: string) => {
 export const trainerService = {
   async exploreTrainers() {
     return prisma.trainer.findMany({
-      where: {
-        clients: { none: {} }
-      },
       include: {
         user: {
           select: { id: true, name: true, email: true }
@@ -66,7 +63,9 @@ export const trainerService = {
       return {
         ...trainer,
         requestStatus: null,
-        canRequest: false
+        canRequest: false,
+        requestBlockReason: "UNAVAILABLE",
+        pendingTrainerId: null
       };
     }
 
@@ -94,18 +93,31 @@ export const trainerService = {
       select: { status: true }
     });
 
-    const hasAcceptedTrainer = Boolean(existingAssignment);
+    const isAssignedHere = existingAssignment?.trainerId === trainerId;
     const hasOtherPendingRequest = Boolean(
       existingPendingRequest && existingPendingRequest.trainerId !== trainerId
     );
 
+    const requestBlockReason = isAssignedHere
+      ? "ASSIGNED_HERE"
+      : existingAssignment
+        ? "ALREADY_ASSIGNED"
+        : ownRequest?.status === TRAINER_REQUEST_STATUS.PENDING
+          ? "PENDING_HERE"
+          : hasOtherPendingRequest
+            ? "OTHER_REQUEST_PENDING"
+            : null;
+
     return {
       ...trainer,
-      requestStatus: ownRequest?.status ?? null,
-      canRequest:
-        !hasAcceptedTrainer &&
-        !hasOtherPendingRequest &&
-        ownRequest?.status !== TRAINER_REQUEST_STATUS.PENDING
+      requestStatus: isAssignedHere
+        ? TRAINER_REQUEST_STATUS.ACCEPTED
+        : ownRequest?.status === TRAINER_REQUEST_STATUS.ACCEPTED
+          ? null
+          : ownRequest?.status ?? null,
+      canRequest: requestBlockReason === null,
+      requestBlockReason,
+      pendingTrainerId: hasOtherPendingRequest ? existingPendingRequest.trainerId : null
     };
   },
 
@@ -154,10 +166,6 @@ export const trainerService = {
       throw badRequestError("Trainer request already sent");
     }
 
-    if (existingRequest?.status === TRAINER_REQUEST_STATUS.ACCEPTED) {
-      throw badRequestError("This trainer has already accepted your request");
-    }
-
     const request = existingRequest
       ? await prismaClient.trainerRequest.update({
           where: {
@@ -196,6 +204,13 @@ export const trainerService = {
         });
 
     return request;
+  },
+
+  async cancelTrainerRequest(userId: string, trainerId: string) {
+    const result = await prismaClient.trainerRequest.deleteMany({
+      where: { userId, trainerId, status: TRAINER_REQUEST_STATUS.PENDING }
+    });
+    if (result.count === 0) throw notFoundError("Pending trainer request not found");
   },
 
   async getTrainerRequests(trainerUserId: string) {
@@ -438,6 +453,39 @@ export const trainerService = {
     return {
       assignment,
       progressHistory
+    };
+  },
+
+  async getUserProfileForTrainer(trainerUserId: string, userId: string) {
+    const user = await prisma.user.findFirst({
+      where: { id: userId, role: "USER" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        fitnessGoal: true,
+        fitnessLevel: true,
+        activityType: true,
+        createdAt: true,
+      },
+    });
+    if (!user) throw notFoundError("User not found");
+
+    const assignment = await prisma.clientTrainer.findFirst({
+      where: { userId, trainer: { userId: trainerUserId } },
+      select: { id: true, createdAt: true },
+    });
+    const progressHistory = assignment
+      ? await prisma.progress.findMany({
+          where: { userId, createdAt: { gte: assignment.createdAt } },
+          orderBy: { createdAt: "desc" },
+        })
+      : [];
+
+    return {
+      user,
+      assignment,
+      progressHistory,
     };
   }
 };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { socketService } from "../services/socket.service";
+import { sendMessage as sendMessageHttp } from "../services/chat.service";
 import { useAuth } from "./authContextState";
 import { MessageContext } from "./messageContextState";
 import type { Message, TypingUser } from "./messageContextState";
@@ -127,7 +128,16 @@ const ProfileMessages = ({
   }, [profileId, hasActiveConversations]);
 
   const sendMessage = useCallback(async (conversationId: string, content: string) => {
-    const message = await socketService.sendMessage(conversationId, content);
+    const message = socketService.isConnected()
+      ? await socketService.sendMessage(conversationId, content)
+      : await sendMessageHttp(conversationId, content).then((saved) => ({
+          id: saved.id,
+          conversationId: saved.conversationId,
+          senderId: saved.senderId,
+          senderName: saved.sender.name,
+          content: saved.content,
+          createdAt: saved.createdAt,
+        }));
     setMessages((prev) => {
       const conversationMessages = prev.get(conversationId) || [];
       if (conversationMessages.some((existing) => existing.id === message.id)) {

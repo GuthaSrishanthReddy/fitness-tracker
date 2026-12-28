@@ -10,6 +10,8 @@ interface MessagingComponentProps {
   otherUserId?: string;
   otherUserName: string;
   showHeader?: boolean;
+  conversationStatus?: "PENDING" | "ACCEPTED";
+  requestedById?: string | null;
 }
 
 /**
@@ -21,6 +23,8 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   otherUserId,
   otherUserName,
   showHeader = true,
+  conversationStatus = "ACCEPTED",
+  requestedById = null,
 }) => {
   const { user } = useAuth();
   const {
@@ -83,6 +87,10 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
     };
   }, [conversationId, connectionGeneration, addMessage]);
 
+  useEffect(() => {
+    setHistoryError(null);
+  }, [conversationId]);
+
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -118,11 +126,14 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   };
 
   const typingUserNames = getTypingUserNames(senderNames);
+  const isPendingRequest = conversationStatus === "PENDING";
+  const isRequestSender = requestedById === user?.id;
+  const canSend = !isPendingRequest;
   const isOtherUserOnline = Boolean(
     otherUserId && onlineUsers.get(conversationId)?.has(otherUserId)
   );
   const connectionStatus = !isConnected
-    ? connectionError || "Connecting to chat…"
+    ? connectionError || "Connecting to live updates…"
     : isOtherUserOnline
       ? "Online"
       : "Offline";
@@ -150,6 +161,14 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           aria-live="polite"
         >
           {connectionStatus}
+        </p>
+      )}
+
+      {isPendingRequest && (
+        <p className="messaging-request-note" role="status">
+          {isRequestSender
+            ? "Message request sent. You can send another message after they accept."
+            : "This is a message request. Accept it in your inbox before replying."}
         </p>
       )}
 
@@ -216,13 +235,13 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           onChange={handleInputChange}
           onKeyDown={handleKeyPress}
           placeholder="Type a message..."
-          disabled={isLoading || !isConnected}
+          disabled={isLoading || !canSend}
           className="message-input-field"
         />
         <button
           type="button"
           onClick={handleSendMessage}
-          disabled={isLoading || !inputValue.trim() || !isConnected}
+          disabled={isLoading || !inputValue.trim() || !canSend}
           className="send-button"
         >
           {isLoading ? "Sending..." : "Send"}

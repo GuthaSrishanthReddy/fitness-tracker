@@ -209,10 +209,16 @@ export const setupSocketEvents = () => {
         acknowledge?.({ ok: true, data: realtimeMessage });
       } catch (error) {
         console.error("SEND_MESSAGE error:", error);
+        const allowedMessages = [
+          "Accept this message request before replying.",
+          "Your message request was sent. Wait for a reply.",
+        ];
         acknowledge?.({
           ok: false,
-          message: error instanceof Error && "statusCode" in error && error.statusCode === 403
-            ? "You cannot send messages in this conversation."
+          message: error instanceof Error && allowedMessages.includes(error.message)
+            ? error.message
+            : error instanceof Error && "statusCode" in error && error.statusCode === 403
+              ? "You cannot send messages in this conversation."
             : "Message was not sent. Please try again.",
         });
       }

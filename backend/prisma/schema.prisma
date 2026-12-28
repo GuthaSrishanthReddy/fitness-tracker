@@ -32,6 +32,7 @@ model User {
   trainerProfile  Trainer?
   trainerRequests TrainerRequest[]
   conversations   Conversation[]  @relation("ConversationParticipants")
+  requestedConversations Conversation[] @relation("ConversationRequester")
   fitnessGoal   FitnessGoal
   fitnessLevel  FitnessLevel
   activityType  ActivityType
@@ -151,8 +152,13 @@ model Message {
 model Conversation {
   id           String    @id @default(uuid())
   createdAt    DateTime  @default(now())
+  status       ConversationStatus @default(ACCEPTED)
+  requestedById String?
+  requestedBy  User?     @relation("ConversationRequester", fields: [requestedById], references: [id], onDelete: SetNull)
   messages     Message[]
   participants User[]    @relation("ConversationParticipants")
+
+  @@index([status, requestedById])
 }
 
 model DocumentEmbedding {
@@ -189,6 +195,11 @@ enum TrainerRequestStatus {
   PENDING
   ACCEPTED
   REJECTED
+}
+
+enum ConversationStatus {
+  PENDING
+  ACCEPTED
 }
 
 enum FitnessGoal {

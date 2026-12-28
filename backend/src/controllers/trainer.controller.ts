@@ -68,6 +68,20 @@ export const createTrainerRequest = async (
   }
 };
 
+export const cancelTrainerRequest = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    await trainerService.cancelTrainerRequest(req.user.id, req.params.trainerId);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getTrainerRequests = async (
   req: AuthRequest,
   res: Response,
@@ -145,6 +159,20 @@ export const getClientProgressHistory = async (
       req.params.clientLinkId
     );
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getUserProfileForTrainer = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const profile = await trainerService.getUserProfileForTrainer(req.user.id, req.params.userId);
+    res.json(profile);
   } catch (error) {
     next(error);
   }

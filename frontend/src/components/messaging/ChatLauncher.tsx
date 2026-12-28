@@ -8,12 +8,14 @@ interface ChatLauncherProps {
   otherUserId: string;
   otherUserName: string;
   buttonLabel: string;
+  canSchedule?: boolean;
 }
 
 const ChatLauncher = ({
   otherUserId,
   otherUserName,
   buttonLabel,
+  canSchedule = true,
 }: ChatLauncherProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"chat" | "schedule">("chat");
@@ -107,7 +109,7 @@ const ChatLauncher = ({
                     >
                       Chat
                     </button>
-                    <button
+                    {canSchedule && <button
                       id={`${titleId}-schedule-tab`}
                       className="chat-launcher__tab"
                       type="button"
@@ -117,7 +119,7 @@ const ChatLauncher = ({
                       onClick={() => setActiveTab("schedule")}
                     >
                       Schedule call
-                    </button>
+                    </button>}
                   </div>
                   <button
                     ref={closeButtonRef}

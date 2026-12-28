@@ -1,12 +1,14 @@
 import { Router } from "express";
 
 import {
+  cancelTrainerRequest,
   createTrainerRequest,
   exploreClients,
   exploreTrainers,
   getClientProgressHistory,
   getMyClients,
   getTrainerById,
+  getUserProfileForTrainer,
   getTrainerProfile,
   getTrainerRequests,
   removeClient,
@@ -64,6 +66,13 @@ router.get(
 );
 
 router.get(
+  "/users/:userId",
+  authMiddleware,
+  roleMiddleware("TRAINER"),
+  getUserProfileForTrainer
+);
+
+router.get(
   "/requests",
   authMiddleware,
   roleMiddleware("TRAINER"),
@@ -84,6 +93,13 @@ router.post(
   authMiddleware,
   roleMiddleware("USER"),
   createTrainerRequest
+);
+
+router.delete(
+  "/:trainerId/request",
+  authMiddleware,
+  roleMiddleware("USER"),
+  cancelTrainerRequest
 );
 
 export default router;

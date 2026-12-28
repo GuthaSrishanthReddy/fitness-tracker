@@ -60,6 +60,15 @@
   font-size: 0.875rem;
 }
 
+.messaging-request-note {
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 211, 224, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
 .messaging-presence {
   color: #4b5563;
   background: #fff;

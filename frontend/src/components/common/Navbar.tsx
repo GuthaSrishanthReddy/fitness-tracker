@@ -26,6 +26,7 @@ const Navbar = () => {
             <Link to="/user/progress">Progress</Link>
             <Link to="/user/my-trainer">Assigned Trainer</Link>
             <Link to="/user/explore-trainers">Find Trainers</Link>
+            <Link to="/user/inbox">Inbox</Link>
             <Link to="/user/profile">Profile</Link>
           </>
         )}
@@ -34,6 +35,7 @@ const Navbar = () => {
           <>
             <Link to="/trainer/dashboard">Dashboard</Link>
             <Link to="/trainer/clients">My Clients</Link>
+            <Link to="/trainer/inbox">Inbox</Link>
             <Link to="/trainer/explore-clients">Explore Clients</Link>
             <Link to="/trainer/history">My History</Link>
             <Link to="/trainer/profile">Profile</Link>

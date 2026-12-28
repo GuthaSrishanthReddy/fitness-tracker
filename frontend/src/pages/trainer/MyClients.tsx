@@ -52,7 +52,7 @@ const MyClients = () => {
           {clients.map((client) => (
             <Link
               key={client.id}
-              to={`/trainer/client-details/${client.id}`}
+              to={`/trainer/users/${client.user.id}`}
               className="my-clients__card"
             >
               <h3>{client.user.name}</h3>

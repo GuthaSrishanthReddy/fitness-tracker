@@ -124,6 +124,25 @@
   cursor: not-allowed;
 }
 
+.trainer-details__request-status a {
+  color: var(--accent-cyan);
+  text-decoration: underline;
+}
+
+.trainer-details__cancel-btn {
+  margin-top: 0.75rem;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.trainer-details__cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .trainer-details__tag-list,
 .trainer-details__qualification-list {
   display: flex;

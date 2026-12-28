@@ -20,6 +20,7 @@ let socket: Socket | null = null;
 const conversations = new Set<string>();
 
 export const socketService = {
+  isConnected: () => Boolean(socket?.connected),
   connect: (profileId: string): Socket => {
     if (socket) socketService.disconnect();
     const auth = getFirebaseAuth();

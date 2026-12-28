@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchExploreClients } from "../../services/trainer.service";
 import type { ExploreClientItem } from "../../types/client.types";
 import "./ExploreClients.css";
@@ -37,13 +38,14 @@ const ExploreClients = () => {
           <p>No available clients found.</p>
         )}
         {!loading && !error && clients.map((client) => (
-          <div key={client.id} className="client-card">
+          <Link key={client.id} to={`/trainer/users/${client.id}`} className="client-card explore-client-card">
             <h3>{client.name}</h3>
             <p>{client.email}</p>
             {client.fitnessGoal && <p><strong>Goal:</strong> {client.fitnessGoal}</p>}
             {client.fitnessLevel && <p><strong>Level:</strong> {client.fitnessLevel}</p>}
             {client.activityType && <p><strong>Activity:</strong> {client.activityType}</p>}
-          </div>
+            <span className="explore-client-card__link">View user profile →</span>
+          </Link>
         ))}
       </div>
     </div>

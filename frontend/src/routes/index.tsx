@@ -29,6 +29,8 @@ import ClientDetails from "../pages/trainer/ClientDetails";
 import MyHistory from "../pages/trainer/MyHistory";
 import TrainerProfile from "../pages/trainer/TrainerProfile";
 import TrainerRequests from "../pages/trainer/TrainerRequests";
+import Inbox from "../pages/messaging/Inbox";
+import TrainerUserProfile from "../pages/trainer/TrainerUserProfile";
 
 const AppRoutes = () => {
   return (
@@ -82,6 +84,7 @@ const AppRoutes = () => {
         <Route path="explore-trainers" element={<ExploreTrainers />} />
         <Route path="trainers/:trainerId" element={<TrainerDetails />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="inbox" element={<Inbox />} />
         <Route path="user-data" element={<UserDataForm />} />
       </Route>
 
@@ -109,8 +112,10 @@ const AppRoutes = () => {
         <Route path="explore-clients" element={<ExploreClients />} />
         <Route path="requests" element={<TrainerRequests />} />
         <Route path="client-details/:clientLinkId" element={<ClientDetails />} />
+        <Route path="users/:userId" element={<TrainerUserProfile />} />
         <Route path="history" element={<MyHistory />} />
         <Route path="profile" element={<TrainerProfile />} />
+        <Route path="inbox" element={<Inbox />} />
       </Route>
 
       {/* ❌ 404 */}

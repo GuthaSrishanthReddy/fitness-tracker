@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import {
+  cancelTrainerRequest,
   createTrainerRequest,
   fetchTrainerById
 } from "../../services/trainer.service";
 import type { TrainerDetail } from "../../types/trainer.types";
+import ChatLauncher from "../../components/messaging/ChatLauncher";
 import "./TrainerDetails.css";
 
 const TrainerDetails = () => {
@@ -56,13 +58,37 @@ const TrainerDetails = () => {
           ? {
               ...current,
               requestStatus: "PENDING",
-              canRequest: false
+              canRequest: false,
+              requestBlockReason: "PENDING_HERE",
+              pendingTrainerId: null
             }
           : current
       );
       setMessage("Request sent to trainer successfully.");
     } catch (err: any) {
       setRequestError(err.message || "Failed to send trainer request.");
+    } finally {
+      setIsSubmittingRequest(false);
+    }
+  };
+
+  const handleCancelRequest = async () => {
+    if (!trainerId) return;
+    try {
+      setIsSubmittingRequest(true);
+      setRequestError("");
+      setMessage("");
+      await cancelTrainerRequest(trainerId);
+      setMessage("Training request cancelled.");
+      try {
+        const refreshed = await fetchTrainerById(trainerId);
+        setTrainer(refreshed);
+      } catch {
+        // The cancellation succeeded; reload the page to refresh request eligibility.
+        setTrainer((current) => current ? { ...current, requestStatus: null, requestBlockReason: "UNAVAILABLE", canRequest: false } : current);
+      }
+    } catch (err: any) {
+      setRequestError(err.message || "Failed to cancel trainer request.");
     } finally {
       setIsSubmittingRequest(false);
     }
@@ -133,17 +159,20 @@ const TrainerDetails = () => {
             <h2>{trainer.user.name}</h2>
             <p className="trainer-details__subtitle">{trainer.user.email}</p>
           </div>
+          <ChatLauncher otherUserId={trainer.user.id} otherUserName={trainer.user.name} buttonLabel="Message trainer" canSchedule={trainer.requestBlockReason === "ASSIGNED_HERE"} />
         </div>
 
         <div className="trainer-details__request-bar">
           <div>
             <p className="trainer-details__request-label">Training request</p>
             <p className="trainer-details__request-status">
-              {trainer.requestStatus === "PENDING" && "Request pending trainer response."}
-              {trainer.requestStatus === "ACCEPTED" && "You are already assigned to this trainer."}
-              {trainer.requestStatus === "REJECTED" &&
-                "This trainer previously declined your request. You can request again."}
-              {!trainer.requestStatus && "Send a request if you want to work with this trainer."}
+              {trainer.requestBlockReason === "ASSIGNED_HERE" && "You are already assigned to this trainer."}
+              {trainer.requestBlockReason === "ALREADY_ASSIGNED" && <>You already have an assigned trainer. <Link to="/user/my-trainer">View your trainer</Link>.</>}
+              {trainer.requestBlockReason === "PENDING_HERE" && "Your request is waiting for this trainer's response."}
+              {trainer.requestBlockReason === "OTHER_REQUEST_PENDING" && <>You already have a pending request with another trainer. {trainer.pendingTrainerId && <Link to={`/user/trainers/${trainer.pendingTrainerId}`}>View that request</Link>}.</>}
+              {trainer.requestBlockReason === "UNAVAILABLE" && "Training requests are unavailable for this profile."}
+              {!trainer.requestBlockReason && trainer.requestStatus === "REJECTED" && "This trainer previously declined your request. You can request again."}
+              {!trainer.requestBlockReason && trainer.requestStatus !== "REJECTED" && "Send a request if you want to work with this trainer."}
             </p>
           </div>
 
@@ -155,6 +184,10 @@ const TrainerDetails = () => {
           >
             {isSubmittingRequest
               ? "Sending..."
+              : trainer.requestBlockReason === "ALREADY_ASSIGNED"
+                ? "Trainer Assigned"
+                : trainer.requestBlockReason === "OTHER_REQUEST_PENDING"
+                  ? "Request Pending"
               : trainer.requestStatus === "PENDING"
                 ? "Request Sent"
                 : trainer.requestStatus === "ACCEPTED"
@@ -162,6 +195,12 @@ const TrainerDetails = () => {
                   : "Request Trainer"}
           </button>
         </div>
+
+        {trainer.requestBlockReason === "PENDING_HERE" && (
+          <button type="button" className="trainer-details__cancel-btn" onClick={handleCancelRequest} disabled={isSubmittingRequest}>
+            Cancel request
+          </button>
+        )}
 
         {message && <p className="trainer-details__success">{message}</p>}
         {requestError && <p className="trainer-details__error">{requestError}</p>}

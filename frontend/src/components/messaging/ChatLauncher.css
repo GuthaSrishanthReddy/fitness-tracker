@@ -144,6 +144,104 @@
   color: #ff8b8b;
 }
 
+.chat-launcher__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+  padding: 1.25rem;
+  color: var(--text-primary);
+}
+
+.chat-launcher__intro p {
+  margin: 0.4rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.chat-launcher__intro textarea {
+  width: 100%;
+  min-height: 9rem;
+  flex: 1;
+  resize: vertical;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-md);
+  padding: 0.9rem;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.chat-launcher__intro textarea:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.chat-launcher__intro button {
+  align-self: flex-end;
+  min-height: 2.6rem;
+  padding: 0.6rem 1.15rem;
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-radius: var(--radius-md);
+  background: rgba(0, 240, 255, 0.14);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chat-launcher__intro button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chat-launcher__intro-error {
+  color: #ff8b8b !important;
+}
+
+.chat-launcher__conversation {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.chat-launcher__conversation > .messaging-container {
+  height: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.chat-launcher__request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  background: rgba(0, 240, 255, 0.07);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.chat-launcher__request-actions > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.chat-launcher__request-actions a { color: var(--accent-cyan); }
+.chat-launcher__request-actions button {
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-cyan);
+  color: #061216;
+  font: inherit;
+  font-weight: 700;
+}
+.chat-launcher__request-actions button:disabled { opacity: 0.55; cursor: wait; }
+
 .chat-launcher__content .messaging-container {
   max-width: none;
   height: 100%;

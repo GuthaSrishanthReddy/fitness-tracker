@@ -11,6 +11,8 @@
 }
 
 .client-card {
+  color: var(--text-primary);
+  text-decoration: none;
   background: var(--bg-surface);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -19,6 +21,13 @@
   padding: 2rem;
   box-shadow: var(--glass-shadow);
   transition: transform var(--transition-smooth), box-shadow var(--transition-smooth), border-color var(--transition-smooth);
+}
+
+.explore-client-card__link {
+  display: inline-block;
+  margin-top: 1.1rem;
+  color: var(--accent-cyan);
+  font-weight: 700;
 }
 
 .client-card:hover {

@@ -19,6 +19,23 @@ export const fetchMyClients = () =>
 export const fetchTrainerClientDetails = (clientLinkId: string) =>
   api<ClientProgressDetails>(`/trainers/clients/${clientLinkId}`);
 
+export interface TrainerVisibleUserProfile {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    fitnessGoal: string;
+    fitnessLevel: string;
+    activityType: string;
+    createdAt: string;
+  };
+  assignment: { id: string; createdAt: string } | null;
+  progressHistory: ClientProgressDetails["progressHistory"];
+}
+
+export const fetchTrainerUserProfile = (userId: string) =>
+  api<TrainerVisibleUserProfile>(`/trainers/users/${userId}`);
+
 
 export const fetchTrainerProfile = () =>
   api<TrainerProfile>("/trainers/me");
@@ -33,6 +50,9 @@ export const createTrainerRequest = (trainerId: string) =>
   api(`/trainers/${trainerId}/request`, {
     method: "POST"
   });
+
+export const cancelTrainerRequest = (trainerId: string) =>
+  api<void>(`/trainers/${trainerId}/request`, { method: "DELETE" });
 
 export const fetchTrainerRequests = () =>
   api<TrainerRequestItem[]>("/trainers/requests");

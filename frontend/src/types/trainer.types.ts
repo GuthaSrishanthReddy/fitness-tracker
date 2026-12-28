@@ -15,6 +15,8 @@ export interface TrainerDetail extends TrainerProfile {
   };
   requestStatus: TrainerRequestStatus | null;
   canRequest: boolean;
+  requestBlockReason: "ASSIGNED_HERE" | "ALREADY_ASSIGNED" | "PENDING_HERE" | "OTHER_REQUEST_PENDING" | "UNAVAILABLE" | null;
+  pendingTrainerId: string | null;
 }
 
 export interface TrainerListItem {
