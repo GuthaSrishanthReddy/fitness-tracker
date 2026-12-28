@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchProgress } from "../../services/progress.service";
 import type { ProgressRecord } from "../../types/progress.types";
+import { isInProgressPeriod, type ProgressPeriod } from "./progressPeriod";
 import "./ProgressCharts.css";
 
 const metrics = [
@@ -19,7 +20,7 @@ const dateLabel = (date: Date) => date.toLocaleDateString(undefined, {
   year: "numeric", month: "short", day: "numeric",
 });
 
-const ProgressCharts = () => {
+const ProgressCharts = ({ period }: { period: ProgressPeriod }) => {
   const [history, setHistory] = useState<ProgressRecord[]>([]);
   const [metric, setMetric] = useState<Metric>(metrics[0]);
   const [loading, setLoading] = useState(true);
@@ -43,10 +44,10 @@ const ProgressCharts = () => {
   const points = useMemo<Point[]>(() => history.flatMap((record) => {
     const value = record[metric.key];
     const time = new Date(record.createdAt).getTime();
-    return typeof value === "number" && Number.isFinite(value) && Number.isFinite(time)
+    return typeof value === "number" && Number.isFinite(value) && isInProgressPeriod(time, period)
       ? [{ id: record.id, value, time, date: new Date(time) }]
       : [];
-  }).sort((a, b) => a.time - b.time), [history, metric]);
+  }).sort((a, b) => a.time - b.time), [history, metric, period]);
 
   const graph = useMemo(() => {
     if (!points.length) return null;
@@ -98,12 +99,12 @@ const ProgressCharts = () => {
           <button type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
         </div>
       ) : !graph || !latest ? (
-        <p className="progress-charts__state">No {metric.label.toLowerCase()} measurements yet. Add a check-in to see your progress here.</p>
+        <p className="progress-charts__state">No {metric.label.toLowerCase()} measurements in this period. Choose another period or add a check-in.</p>
       ) : (
         <>
           <div className="progress-charts__summary">
             <div><span>Latest {metric.label.toLowerCase()}</span><strong>{latest.value} <small>{metric.unit}</small></strong></div>
-            <div><span>Change since first record</span><strong>{change === null ? "—" : `${change > 0 ? "+" : ""}${Number(change.toFixed(2))} ${metric.unit}`}</strong></div>
+            <div><span>Change since first in period</span><strong>{change === null ? "—" : `${change > 0 ? "+" : ""}${Number(change.toFixed(2))} ${metric.unit}`}</strong></div>
             <div><span>Measurements</span><strong>{points.length}</strong></div>
           </div>
           <div className="progress-charts__plot">

@@ -42,6 +42,62 @@
   gap: 0.75rem;
 }
 
+.my-progress__period {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem 1rem;
+  padding: 1rem 1.2rem;
+  border: var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.my-progress__period > label {
+  font-weight: 700;
+}
+
+.my-progress__period select,
+.my-progress__period input {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.my-progress__period select:focus-visible,
+.my-progress__period input:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.my-progress__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.my-progress__dates label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-secondary);
+}
+
+.my-progress__period p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.my-progress__period .my-progress__error {
+  color: var(--accent-pink);
+}
+
 .my-progress__update-btn {
   display: inline-flex;
   align-items: center;
