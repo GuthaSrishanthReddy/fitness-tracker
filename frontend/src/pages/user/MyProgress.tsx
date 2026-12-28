@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchProgressInsights } from "../../services/progress.service";
-import type { InsightResponse } from "../../types/progress.types";
+import { fetchProgress, fetchProgressInsights } from "../../services/progress.service";
+import type { InsightResponse, ProgressRecord } from "../../types/progress.types";
 import ProgressInsights from "../../components/progress/ProgressInsights";
 import ProgressCharts from "../../components/progress/ProgressCharts";
 import ProgressComparison from "../../components/progress/ProgressComparison";
@@ -15,6 +15,25 @@ const MyProgress = () => {
   const [period, setPeriod] = useState("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [graphMode, setGraphMode] = useState<"trend" | "compare">("trend");
+  const [history, setHistory] = useState<ProgressRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setHistoryLoading(true);
+    setHistoryError("");
+    fetchProgress().then((records) => {
+      if (active) setHistory(records);
+    }).catch((err: unknown) => {
+      if (active) setHistoryError(err instanceof Error ? err.message : "Could not load your progress.");
+    }).finally(() => {
+      if (active) setHistoryLoading(false);
+    });
+    return () => { active = false; };
+  }, [historyAttempt]);
 
   const dateError = period === "custom" && fromDate && toDate && fromDate > toDate
     ? "The start date must be on or before the end date."
@@ -65,7 +84,16 @@ const MyProgress = () => {
       {error && <p className="my-progress__error">{error}</p>}
       {insights && <ProgressInsights data={insights} />}
 
-      <section className="my-progress__period" aria-label="Graph period">
+      <section className="my-progress__graph" aria-label="Progress graphs">
+      <div className="my-progress__graph-switch" role="group" aria-label="Choose graph view">
+        <button type="button" aria-pressed={graphMode === "trend"} onClick={() => setGraphMode("trend")}>
+          Progress over time
+        </button>
+        <button type="button" aria-pressed={graphMode === "compare"} onClick={() => setGraphMode("compare")}>
+          Compare measurements
+        </button>
+      </div>
+      <div className="my-progress__period" aria-label="Graph period">
         <label htmlFor="graph-period">Graph period</label>
         <select id="graph-period" value={period} onChange={(event) => setPeriod(event.target.value)}>
           <option value="all">All time</option>
@@ -80,13 +108,18 @@ const MyProgress = () => {
             <label>To <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} /></label>
           </div>
         )}
-        <p>Applies to both graphs and their measurement tables.</p>
+        <p>Applies to both views and their measurement tables.</p>
         {dateError && <p className="my-progress__error" role="alert">{dateError}</p>}
-      </section>
+      </div>
       {!dateError && <>
-        <ProgressCharts period={graphPeriod} />
-        <ProgressComparison period={graphPeriod} />
+        <div hidden={graphMode !== "trend"}>
+          <ProgressCharts period={graphPeriod} history={history} loading={historyLoading} error={historyError} onRetry={() => setHistoryAttempt((value) => value + 1)} />
+        </div>
+        <div hidden={graphMode !== "compare"}>
+          <ProgressComparison period={graphPeriod} history={history} loading={historyLoading} error={historyError} onRetry={() => setHistoryAttempt((value) => value + 1)} />
+        </div>
       </>}
+      </section>
     </div>
   );
 };

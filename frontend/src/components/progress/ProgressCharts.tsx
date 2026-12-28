@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { fetchProgress } from "../../services/progress.service";
+import { useMemo, useState } from "react";
 import type { ProgressRecord } from "../../types/progress.types";
 import { isInProgressPeriod, type ProgressPeriod } from "./progressPeriod";
 import "./ProgressCharts.css";
@@ -20,26 +19,14 @@ const dateLabel = (date: Date) => date.toLocaleDateString(undefined, {
   year: "numeric", month: "short", day: "numeric",
 });
 
-const ProgressCharts = ({ period }: { period: ProgressPeriod }) => {
-  const [history, setHistory] = useState<ProgressRecord[]>([]);
+const ProgressCharts = ({ period, history, loading, error, onRetry }: {
+  period: ProgressPeriod;
+  history: ProgressRecord[];
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+}) => {
   const [metric, setMetric] = useState<Metric>(metrics[0]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    fetchProgress().then((data) => {
-      if (active) setHistory(data);
-    }).catch((err: unknown) => {
-      if (active) setError(err instanceof Error ? err.message : "Could not load your progress.");
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [attempt]);
 
   const points = useMemo<Point[]>(() => history.flatMap((record) => {
     const value = record[metric.key];
@@ -96,7 +83,7 @@ const ProgressCharts = ({ period }: { period: ProgressPeriod }) => {
       {loading ? <p className="progress-charts__state" role="status">Loading your progress…</p> : error ? (
         <div className="progress-charts__state" role="alert">
           <p>{error}</p>
-          <button type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
+          <button type="button" onClick={onRetry}>Try again</button>
         </div>
       ) : !graph || !latest ? (
         <p className="progress-charts__state">No {metric.label.toLowerCase()} measurements in this period. Choose another period or add a check-in.</p>
