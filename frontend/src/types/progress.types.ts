@@ -27,20 +27,20 @@ export interface InsightResponse {
   insights?: {
     overview: string;
     bodyComposition: {
-      weightTrend: "up" | "down" | "stable";
-      muscleMassStatus: "improving" | "stable" | "declining";
-      bodyFatStatus: "improving" | "stable" | "worsening";
-      waistCircumferenceTrend: "decreasing" | "stable" | "increasing";
+      weightTrend: "up" | "down" | "stable" | "insufficient-data";
+      muscleMassStatus: "improving" | "stable" | "declining" | "insufficient-data";
+      bodyFatStatus: "improving" | "stable" | "worsening" | "insufficient-data";
+      waistCircumferenceTrend: "decreasing" | "stable" | "increasing" | "insufficient-data";
     };
     vitals: {
-      restingHeartRateStatus: "good" | "needs-attention";
-      sleepQuality: "good" | "adequate" | "poor";
+      restingHeartRateStatus: "good" | "needs-attention" | "insufficient-data";
+      sleepQuality: "good" | "adequate" | "poor" | "insufficient-data";
     };
     lifestyle: {
-      trainingConsistency: "good" | "average" | "poor";
-      proteinIntakeStatus: "sufficient" | "needs-increase";
-      cardioLevel: "good" | "adequate" | "low";
-      stressLevel: "low" | "moderate" | "high";
+      trainingConsistency: "good" | "average" | "poor" | "insufficient-data";
+      proteinIntakeStatus: "sufficient" | "needs-increase" | "insufficient-data";
+      cardioLevel: "good" | "adequate" | "low" | "insufficient-data";
+      stressLevel: "low" | "moderate" | "high" | "insufficient-data";
     };
     strengths: string[];
     concerns: string[];

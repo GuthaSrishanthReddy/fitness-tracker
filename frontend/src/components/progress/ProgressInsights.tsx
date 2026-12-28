@@ -5,7 +5,7 @@ type Props = {
   data: InsightResponse;
 };
 
-type BadgeLevel = "good" | "warn" | "bad";
+type BadgeLevel = "good" | "warn" | "bad" | "neutral";
 
 function badge(level: BadgeLevel, label: string) {
   return <span className={`pi-badge pi-badge--${level}`}>{label}</span>;
@@ -14,7 +14,9 @@ function badge(level: BadgeLevel, label: string) {
 function bodyCompBadge(key: string, value: string) {
   const goodValues = ["down", "improving", "decreasing", "stable"];
   const badValues = ["worsening", "declining", "increasing"];
-  const level: BadgeLevel = goodValues.includes(value)
+  const level: BadgeLevel = value === "insufficient-data" || key === "Weight Trend" || key === "Waist"
+    ? "neutral"
+    : goodValues.includes(value)
     ? "good"
     : badValues.includes(value)
     ? "bad"
@@ -30,7 +32,9 @@ function bodyCompBadge(key: string, value: string) {
 function genericBadge(key: string, value: string) {
   const goodValues = ["good", "sufficient", "low"];
   const badValues = ["poor", "needs-attention", "needs-increase", "high", "worsening", "declining"];
-  const level: BadgeLevel = goodValues.includes(value)
+  const level: BadgeLevel = value === "insufficient-data"
+    ? "neutral"
+    : goodValues.includes(value)
     ? "good"
     : badValues.includes(value)
     ? "bad"
