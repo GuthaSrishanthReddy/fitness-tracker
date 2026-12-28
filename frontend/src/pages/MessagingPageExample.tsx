@@ -308,6 +308,7 @@ export const TrainerUserMessagingExample: React.FC<{
     )}
     {introError && <p className="chat-launcher__intro-error" role="alert">{introError}</p>}
     <MessagingComponent
+      key={`${conversationId}:${conversationStatus}`}
       conversationId={conversationId}
       otherUserId={otherUserId}
       otherUserName={otherUserName}

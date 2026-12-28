@@ -48,6 +48,11 @@
   border-color: var(--accent-cyan);
 }
 
+.inbox-page button:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
 .inbox-page__error {
   padding: 0.8rem 1rem;
   border: 1px solid rgba(255, 105, 120, 0.35);
@@ -332,6 +337,19 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.inbox-thread__back {
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+  border: var(--glass-border);
+  border-radius: 50%;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
 .inbox-thread__header h2 {
   margin: 0;
   font-size: 1rem;
@@ -472,6 +490,56 @@
   line-height: 1.55;
 }
 
+body.light .inbox-shell {
+  background: #fff;
+}
+
+body.light .inbox-sidebar {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+body.light .inbox-sidebar__search-wrap input,
+body.light .inbox-search-results {
+  border-color: rgba(15, 23, 42, 0.15);
+  background: #fff;
+}
+
+body.light .inbox-search-results button,
+body.light .inbox-conversation,
+body.light .inbox-sections,
+body.light .inbox-thread__header,
+body.light .inbox-request-actions {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+body.light .inbox-sections__count {
+  background: rgba(15, 23, 42, 0.07);
+}
+
+body.light .inbox-thread .messaging-container .message.received .message-content {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+body.light .inbox-thread .messaging-container .messaging-input {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: #fff;
+}
+
+body.light .inbox-thread .messaging-container .message-input-field {
+  border-color: rgba(15, 23, 42, 0.2);
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+body.light .inbox-page__error {
+  border-color: rgba(190, 18, 60, 0.3);
+  background: #fff1f2;
+  color: #9f1239;
+}
+
 @media (max-width: 760px) {
   .inbox-page {
     padding: 1rem 0.65rem;
@@ -506,6 +574,16 @@
 
   .inbox-thread {
     min-height: 430px;
+  }
+
+  .inbox-shell:not(.inbox-shell--conversation-open) .inbox-thread,
+  .inbox-shell--conversation-open .inbox-sidebar {
+    display: none;
+  }
+
+  .inbox-thread__back {
+    display: grid;
+    place-items: center;
   }
 
   .inbox-page__heading {

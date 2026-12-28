@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import MessagingComponent from "../../components/MessagingComponent";
 import { TrainerUserMessagingExample } from "../MessagingPageExample";
@@ -48,8 +48,17 @@ const Inbox = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [busyAction, setBusyAction] = useState(false);
   const [error, setError] = useState("");
+  const requestVersion = useRef(0);
+  const activeProfile = useRef(user?.id);
+  const selectedPersonRef = useRef(selectedPerson);
+  const visibleSections: Section[] = [defaultSection, "OTHERS", "REQUESTS"];
+
+  useEffect(() => { activeProfile.current = user?.id; }, [user?.id]);
+  useEffect(() => { selectedPersonRef.current = selectedPerson; }, [selectedPerson]);
 
   const loadConversations = useCallback(async () => {
+    if (!user?.id) return null;
+    const version = ++requestVersion.current;
     try {
       setError("");
       const [conversationResult, contactsResult] = await Promise.allSettled([
@@ -62,6 +71,7 @@ const Inbox = () => {
               id: link.trainer.user.id, name: link.trainer.user.name, role: "TRAINER",
             }] : []),
       ]);
+      if (version !== requestVersion.current) return null;
       if (conversationResult.status === "rejected") throw conversationResult.reason;
       setConversations(conversationResult.value);
       if (contactsResult.status === "fulfilled") {
@@ -71,14 +81,32 @@ const Inbox = () => {
       }
       return conversationResult.value;
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load your inbox.");
+      if (version === requestVersion.current) {
+        setError(loadError instanceof Error ? loadError.message : "Could not load your inbox.");
+      }
       return null;
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
-  }, [user?.role]);
+  }, [user?.id, user?.role]);
 
-  useEffect(() => { void loadConversations(); }, [loadConversations]);
+  useEffect(() => {
+    setSection(user?.role === "TRAINER" ? "MY_CLIENTS" : "MY_TRAINER");
+    setSelectedId(null);
+    setSelectedPerson(null);
+    setQuery("");
+    setPeople([]);
+    setSearchError("");
+    setIsSearching(false);
+    setBusyAction(false);
+    setConversations([]);
+    setAssignedContacts([]);
+    setIsLoading(true);
+    void loadConversations();
+    // Invalidate every outstanding inbox load when the active profile changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { requestVersion.current++; };
+  }, [loadConversations, user?.role]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
@@ -101,10 +129,11 @@ const Inbox = () => {
       return;
     }
     let active = true;
+    setIsSearching(true);
+    setPeople([]);
+    setSearchError("");
     const timer = window.setTimeout(async () => {
       try {
-        setIsSearching(true);
-        setSearchError("");
         const result = await searchMessagePeople(search);
         if (active) setPeople(result);
       } catch {
@@ -117,7 +146,7 @@ const Inbox = () => {
       }
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query]);
+  }, [query, user?.id]);
 
   const requestConversations = useMemo(
     () => conversations.filter((conversation) => conversation.status === "PENDING"),
@@ -159,16 +188,20 @@ const Inbox = () => {
 
   const respond = async (action: "ACCEPT" | "DELETE") => {
     if (!selectedConversation) return;
+    const profileId = user?.id;
     try {
       setBusyAction(true);
       await respondToMessageRequest(selectedConversation.id, action);
+      if (activeProfile.current !== profileId) return;
       if (action === "ACCEPT") setSection(selectedConversation.category);
-      setSelectedId(null);
+      if (action === "DELETE") setSelectedId(null);
       await loadConversations();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Could not update request.");
+      if (activeProfile.current === profileId) {
+        setError(requestError instanceof Error ? requestError.message : "Could not update request.");
+      }
     } finally {
-      setBusyAction(false);
+      if (activeProfile.current === profileId) setBusyAction(false);
     }
   };
 
@@ -187,7 +220,7 @@ const Inbox = () => {
 
       {error && <p className="inbox-page__error" role="alert">{error}</p>}
 
-      <section className="inbox-shell" aria-label="Messages inbox">
+      <section className={`inbox-shell${selectedPerson || selectedConversation ? " inbox-shell--conversation-open" : ""}`} aria-label="Messages inbox">
         <aside className="inbox-sidebar">
           <div className="inbox-sidebar__search-wrap">
             <label className="inbox-sidebar__search-label" htmlFor="inbox-people-search">Find people</label>
@@ -198,10 +231,18 @@ const Inbox = () => {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by name"
               autoComplete="off"
+              aria-controls="inbox-search-results"
+              aria-expanded={query.trim().length >= 2}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setQuery("");
+                  setPeople([]);
+                }
+              }}
             />
             {query.trim().length >= 2 && (
-              <div className="inbox-search-results" aria-label="People">
-                {isSearching ? <p>Searching…</p> : searchError ? <p role="alert">{searchError}</p> : people.length ? people.map((person) => (
+              <div id="inbox-search-results" className="inbox-search-results" aria-label="People" aria-live="polite">
+                {isSearching ? <p role="status">Searching…</p> : searchError ? <p role="alert">{searchError}</p> : people.length ? people.map((person) => (
                   <button type="button" key={person.id} onClick={() => selectPerson(person)}>
                     <span className="inbox-avatar">{initials(person.name)}</span>
                     <span><strong>{person.name}</strong><small>{person.role === "TRAINER" ? "Trainer" : "Member"}</small></span>
@@ -213,7 +254,7 @@ const Inbox = () => {
           </div>
 
           <nav className="inbox-sections" aria-label="Inbox sections">
-            {(Object.keys(sectionLabels) as Section[]).map((key) => {
+            {visibleSections.map((key) => {
               const count = key === "REQUESTS"
                 ? requestConversations.filter((conversation) => conversation.requestDirection === "INCOMING").length
                 : conversations.filter((conversation) => conversation.status === "ACCEPTED" && conversation.category === key).length +
@@ -225,11 +266,12 @@ const Inbox = () => {
                 <button
                   key={key}
                   type="button"
+                  aria-current={section === key ? "page" : undefined}
                   className={section === key ? "inbox-sections__item is-active" : "inbox-sections__item"}
                   onClick={() => { setSection(key); setSelectedPerson(null); setSelectedId(null); }}
                 >
                   <span>{sectionLabels[key]}</span>
-                  <span className="inbox-sections__count">{count}</span>
+                  <span className="inbox-sections__count" aria-label={key === "REQUESTS" ? `${count} incoming requests` : `${count} conversations`}>{count}</span>
                 </button>
               );
             })}
@@ -240,9 +282,9 @@ const Inbox = () => {
             <span>{sectionConversations.length + unmessagedContacts.length}</span>
           </div>
           <div className="inbox-conversation-list">
-            {isLoading ? <p className="inbox-list-state">Loading conversations…</p> : sectionConversations.length + unmessagedContacts.length === 0 ? (
+            {isLoading ? <p className="inbox-list-state" role="status">Loading conversations…</p> : sectionConversations.length + unmessagedContacts.length === 0 ? (
               <p className="inbox-list-state">
-                {section === "REQUESTS" ? "No message requests." : "No conversations here yet."}
+                {section === "REQUESTS" ? "No message requests yet." : section === "MY_TRAINER" ? "Your trainer will appear here when assigned." : section === "MY_CLIENTS" ? "Your clients will appear here when assigned." : "No other conversations yet. Search for someone to start one."}
               </p>
             ) : sectionConversations.map((conversation) => {
               const other = conversation.participants.find((participant) => participant.id !== user?.id);
@@ -252,6 +294,7 @@ const Inbox = () => {
                 <button
                   type="button"
                   key={conversation.id}
+                  aria-pressed={isSelected}
                   className={`inbox-conversation${isSelected ? " is-selected" : ""}`}
                   onClick={() => { setSelectedId(conversation.id); setSelectedPerson(null); }}
                 >
@@ -266,6 +309,7 @@ const Inbox = () => {
             {!isLoading && unmessagedContacts.map((contact) => (
               <button type="button" key={contact.id}
                 className={`inbox-conversation${selectedPerson?.id === contact.id ? " is-selected" : ""}`}
+                aria-pressed={selectedPerson?.id === contact.id}
                 onClick={() => selectPerson(contact)}>
                 <span className="inbox-avatar">{initials(contact.name)}</span>
                 <span className="inbox-conversation__copy">
@@ -281,6 +325,7 @@ const Inbox = () => {
           {selectedPerson ? (
             <>
               <header className="inbox-thread__header">
+                <button type="button" className="inbox-thread__back" onClick={() => setSelectedPerson(null)} aria-label="Back to conversations">←</button>
                 <span className="inbox-avatar">{initials(selectedPerson.name)}</span>
                 <div><h2>{selectedPerson.name}</h2><p>{selectedPerson.role === "TRAINER" ? "Trainer" : "Member"}</p></div>
               </header>
@@ -288,7 +333,10 @@ const Inbox = () => {
                 otherUserId={selectedPerson.id}
                 otherUserName={selectedPerson.name}
                 onConversationStarted={(conversationId) => {
+                  const personId = selectedPerson.id;
+                  const profileId = user?.id;
                   void loadConversations().then((items) => {
+                    if (activeProfile.current !== profileId || selectedPersonRef.current?.id !== personId) return;
                     const opened = items?.find((item) => item.id === conversationId);
                     if (!opened) return;
                     setSelectedPerson(null);
@@ -301,6 +349,7 @@ const Inbox = () => {
           ) : selectedConversation && selectedOther ? (
             <>
               <header className="inbox-thread__header">
+                <button type="button" className="inbox-thread__back" onClick={() => setSelectedId(null)} aria-label="Back to conversations">←</button>
                 <span className="inbox-avatar">{initials(selectedOther.name)}</span>
                 <div><h2>{selectedOther.name}</h2><p>{selectedOther.role === "TRAINER" ? "Trainer" : "Member"}</p></div>
                 {incomingRequest && <span className="inbox-thread__request-label">Message request</span>}
@@ -315,7 +364,7 @@ const Inbox = () => {
                 </div>
               )}
               <MessagingComponent
-                key={selectedConversation.id}
+                key={`${selectedConversation.id}:${selectedConversation.status}`}
                 conversationId={selectedConversation.id}
                 otherUserId={selectedOther.id}
                 otherUserName={selectedOther.name}

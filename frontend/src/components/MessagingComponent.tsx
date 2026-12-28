@@ -14,10 +14,6 @@ interface MessagingComponentProps {
   requestedById?: string | null;
 }
 
-/**
- * MessagingComponent - A sample messaging UI component
- * Demonstrates how to use the messaging hooks and context
- */
 export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   conversationId,
   otherUserId,
@@ -45,11 +41,17 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
     conversationId: string;
     message: string;
   } | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const shouldScrollToLatest = useRef(true);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let inFlight = false;
     const loadHistory = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const history = await fetchMessages(conversationId);
         if (cancelled) return;
@@ -69,7 +71,6 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           });
         });
       } catch (error) {
-        console.error("Failed to load message history:", error);
         if (!cancelled) {
           setHistoryError({
             conversationId,
@@ -78,22 +79,36 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
               : "Could not load message history.",
           });
         }
+      } finally {
+        inFlight = false;
+        if (!cancelled) setHistoryLoading(false);
       }
     };
 
+    setHistoryLoading(true);
     void loadHistory();
+    // When live updates are unavailable, refresh history while the chat is visible.
+    const interval = !isConnected ? window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadHistory();
+    }, 15_000) : null;
     return () => {
       cancelled = true;
+      if (interval !== null) window.clearInterval(interval);
     };
-  }, [conversationId, connectionGeneration, addMessage]);
+  }, [conversationId, connectionGeneration, addMessage, isConnected, historyAttempt]);
 
   useEffect(() => {
     setHistoryError(null);
+    setInputValue("");
+    shouldScrollToLatest.current = true;
   }, [conversationId]);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Stay at the latest message without pulling someone away from older history.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldScrollToLatest.current && messagesContainerRef.current) {
+      const element = messagesContainerRef.current;
+      element.scrollTop = element.scrollHeight;
+    }
   }, [messages]);
 
   // Build sender names map as messages arrive
@@ -107,6 +122,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
     if (inputValue.trim()) {
       const sent = await sendMessage(inputValue);
       if (sent) {
+        shouldScrollToLatest.current = true;
         setInputValue("");
         setTyping(false);
       }
@@ -132,8 +148,10 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
   const isOtherUserOnline = Boolean(
     otherUserId && onlineUsers.get(conversationId)?.has(otherUserId)
   );
-  const connectionStatus = !isConnected
-    ? connectionError || "Connecting to live updates…"
+  const connectionStatus = conversationStatus === "PENDING"
+    ? "Message request"
+    : !isConnected
+    ? "Live updates reconnecting. You can still send messages."
     : isOtherUserOnline
       ? "Online"
       : "Offline";
@@ -157,7 +175,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
       {!showHeader && (
         <p
           className="messaging-presence"
-          role={connectionError && isConnected ? "alert" : "status"}
+          role="status"
           aria-live="polite"
         >
           {connectionStatus}
@@ -181,12 +199,26 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
         </p>
       )}
 
-      <div className="messages-container">
-        {historyError?.conversationId === conversationId ? (
-          <div className="no-messages" role="alert">
-            <p>{historyError.message}</p>
+      <div
+        className="messages-container"
+        ref={messagesContainerRef}
+        onScroll={() => {
+          const element = messagesContainerRef.current;
+          if (element) shouldScrollToLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+        }}
+        role="log"
+        aria-label={`Messages with ${otherUserName}`}
+        aria-live="polite"
+      >
+        {historyError?.conversationId === conversationId && (
+          <div className="messaging-history-error" role="alert">
+            <span>{historyError.message}</span>
+            <button type="button" onClick={() => setHistoryAttempt((attempt) => attempt + 1)}>Try again</button>
           </div>
-        ) : messages.length === 0 ? (
+        )}
+        {historyLoading && messages.length === 0 ? (
+          <div className="no-messages" role="status"><p>Loading messages…</p></div>
+        ) : messages.length === 0 && !historyError ? (
           <div className="no-messages">
             <p>No messages yet. Start a conversation!</p>
           </div>
@@ -223,8 +255,6 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
             </div>
           </div>
         )}
-
-        <div ref={messagesEndRef} />
       </div>
 
       <div className="messaging-input">
@@ -235,6 +265,7 @@ export const MessagingComponent: React.FC<MessagingComponentProps> = ({
           onChange={handleInputChange}
           onKeyDown={handleKeyPress}
           placeholder="Type a message..."
+          maxLength={2000}
           disabled={isLoading || !canSend}
           className="message-input-field"
         />

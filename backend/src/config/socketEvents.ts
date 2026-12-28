@@ -64,35 +64,22 @@ export const setupSocketEvents = () => {
   io.on("connection", (socket: Socket) => {
     const userId = socket.data.userId;
     const joinedConversations = new Set<string>();
+    // A pending request must not reveal whether its recipient is online.
+    const presenceEnabledConversations = new Set<string>();
     const presenceConversations = new Set<string>();
+    const lastTypingEvents = new Map<string, { isTyping: boolean; at: number }>();
     // Require a new authenticated handshake when the Firebase ID token expires.
     const expiryTimer = setTimeout(() => socket.disconnect(), socket.data.expiresAt - Date.now());
     console.log(`User connected: ${userId} with socket: ${socket.id}`);
 
     socket.join(profileRoom(userId));
     void prisma.conversation.findMany({
-      where: { participants: { some: { id: userId } } },
-      select: {
-        id: true,
-        participants: { select: { id: true } },
-      },
+      where: { status: "ACCEPTED", participants: { some: { id: userId } } },
+      select: { id: true },
     }).then(async (conversations) => {
       for (const conversation of conversations) {
         presenceConversations.add(conversation.id);
         if (socket.connected) {
-          const onlineUserIds = (await Promise.all(
-            conversation.participants
-              .filter((participant) => participant.id !== userId)
-              .map(async (participant) =>
-                await isUserOnline(participant.id) ? participant.id : null
-              )
-          )).filter((participantId): participantId is string => participantId !== null);
-
-          io.to(conversation.id).emit("conversation_presence", {
-            conversationId: conversation.id,
-            participantIds: conversation.participants.map((participant) => participant.id),
-            onlineUserIds,
-          });
           io.to(conversation.id).emit("user_online", {
             userId,
             conversationId: conversation.id,
@@ -133,6 +120,7 @@ export const setupSocketEvents = () => {
           },
           select: {
             id: true,
+            status: true,
             participants: { select: { id: true } },
           },
         });
@@ -145,6 +133,17 @@ export const setupSocketEvents = () => {
         socket.join(conversationId);
         joinedConversations.add(conversationId);
         socket.emit("conversation_joined", { conversationId });
+        if (conversation.status !== "ACCEPTED") {
+          presenceEnabledConversations.delete(conversationId);
+          socket.emit("conversation_presence", {
+            conversationId,
+            participantIds: conversation.participants.map((participant) => participant.id),
+            onlineUserIds: [],
+          });
+          return;
+        }
+        presenceEnabledConversations.add(conversationId);
+        presenceConversations.add(conversationId);
         const onlineUserIds = conversation.participants
           .filter((participant) => participant.id !== userId);
         const onlineParticipants = await Promise.all(
@@ -235,18 +234,22 @@ export const setupSocketEvents = () => {
           socket.emit("app_error", { message: "Invalid typing indicator." });
           return;
         }
+        if (!joinedConversations.has(conversationId)) return;
+        const previous = lastTypingEvents.get(conversationId);
+        const now = Date.now();
+        if (previous && previous.isTyping === isTyping &&
+            (!isTyping || now - previous.at < 500)) return;
+        lastTypingEvents.set(conversationId, { isTyping, at: now });
         const conversation = await prisma.conversation.findFirst({
           where: {
             id: conversationId,
+            status: "ACCEPTED",
             participants: { some: { id: userId } },
           },
           select: { id: true },
         });
 
-        if (!conversation) {
-          socket.emit("app_error", { message: "Conversation not found." });
-          return;
-        }
+        if (!conversation) return;
 
         socket.to(conversationId).emit("user_typing", {
           userId,
@@ -268,11 +271,14 @@ export const setupSocketEvents = () => {
       if (typeof conversationId !== "string" || !conversationId) return;
       socket.leave(conversationId);
       joinedConversations.delete(conversationId);
-      socket.to(conversationId).emit("user_left", {
-        userId,
-        conversationId,
-        timestamp: new Date(),
-      });
+      lastTypingEvents.delete(conversationId);
+      if (presenceEnabledConversations.delete(conversationId)) {
+        socket.to(conversationId).emit("user_left", {
+          userId,
+          conversationId,
+          timestamp: new Date(),
+        });
+      }
 
       console.log(`User ${userId} left conversation ${conversationId}`);
     });
@@ -280,7 +286,7 @@ export const setupSocketEvents = () => {
     // ==================== Disconnect Event ====================
 
     socket.on("disconnecting", () => {
-      for (const conversationId of joinedConversations) {
+      for (const conversationId of presenceEnabledConversations) {
         socket.to(conversationId).emit("user_left", {
           userId,
           conversationId,
